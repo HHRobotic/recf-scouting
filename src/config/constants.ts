@@ -12,7 +12,7 @@ export const VALUE_SHORT = 'Team Rating';
 export const DATA_BASE: string = (import.meta.env.VITE_DATA_BASE_URL as string | undefined) ?? '/data';
 export const DATA_API_PATH = 'v1'; // backend contract version folder
 /** CSV files bundled with the site, used until the backend publishes JSON. */
-export const CSV_BASE = '/data';
+export const CSV_BASE = DATA_BASE;
 
 export const STALE_AFTER_HOURS = 3;
 export const MANIFEST_POLL_MS = 60_000;

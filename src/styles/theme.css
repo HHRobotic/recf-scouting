@@ -1,0 +1,29 @@
+/* Theme tokens. Defined once. No hex values anywhere else in the app. */
+:root {
+  --font-ui: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --r-card: 10px; --r-input: 8px;
+  --ease: 180ms ease;
+}
+:root, [data-theme='night'] {
+  color-scheme: dark;
+  --bg: #0E0D13; --surface: #17151F; --surface-2: #1F1C2A; --border: #2C2838;
+  --text: #F3F1F8; --text-muted: #A19BB3;
+  --secondary: #F2C94C; --secondary-soft: rgba(242, 201, 76, 0.1);
+  --accent: #FF4D9D; --accent-strong: #FF2E8A; --accent-soft: rgba(255, 77, 157, 0.14);
+  --success: #2DD4BF; --warning: #F28C38; --danger: #FF6B6B;
+  --win: #2DD4BF; --loss: #8794B3; --tie: #8E8A9C;
+  --side-red: #E8683A; --side-blue: #5B9BFF;
+  --shadow: none;
+}
+[data-theme='paper'] {
+  color-scheme: light;
+  --bg: #FBF8FA; --surface: #FFFFFF; --surface-2: #F3EEF2; --border: #E6DEE4;
+  --text: #1B1620; --text-muted: #6B6275;
+  --secondary: #A87A00; --secondary-soft: rgba(168, 122, 0, 0.1);
+  --accent: #D81B7A; --accent-strong: #B8105F; --accent-soft: rgba(216, 27, 122, 0.1);
+  --success: #0F9D8A; --warning: #B85C12; --danger: #D63B3B;
+  --win: #0F9D8A; --loss: #5C6B8A; --tie: #7A7488;
+  --side-red: #C2441A; --side-blue: #1F5FD1;
+  --shadow: 0 1px 2px rgba(27, 22, 32, 0.06);
+}

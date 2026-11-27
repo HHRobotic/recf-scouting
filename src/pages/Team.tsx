@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { RECENT_MAX, SITE_NAME, VALUE_LABEL, VALUE_PARTS } from '../config/constants';
+import { RECENT_MAX, SIMILAR_COUNT, SITE_NAME, VALUE_LABEL, VALUE_PARTS } from '../config/constants';
 import { COPY } from '../config/copy';
 import { FEATURES } from '../config/features';
 import { DotStrip, LineChart, type Series } from '../components/charts';
 import { Accordion, EmptyState, ErrorState, Icon, InfoTip, Skeleton, Tabs, Tip } from '../components/ui';
 import { GradeChip, PartBar, RankText, StarButton, TeamCell, TeamLink, ValueBadge } from '../components/team';
-import { confidenceDots, normCode, peersOf, rankLine, similarTeams, strengths, tierFor, topPercent, type Core } from '../data/derive';
+import { confidenceLevel, normCode, peersOf, rankLine, similarTeams, strengths, tierFor, topPercent, type Core } from '../data/derive';
 import { useData, useResource } from '../data/DataContext';
 import { loadTeamDetail } from '../data/load';
 import type { Team, TeamDetail } from '../data/types';
 import { nf, pct, record } from '../lib/format';
 import { useIsMobile, useTitle } from '../lib/hooks';
 import { notesStore, pushRecent } from '../lib/store';
+import { EloChart, MatchHistory, SimilarList } from '../components/TeamHistory';
 
 type Tab = 'overview' | 'matches' | 'history' | 'solo';
 const dash = '\u2014';
@@ -62,11 +63,12 @@ function Notes({ code }: { code: string }) {
   );
 }
 
-function Overview({ core, t }: { core: Core; t: Team }) {
+function Overview({ core, t, detail }: { core: Core; t: Team; detail: TeamDetail | null }) {
   const mobile = useIsMobile();
   const peers = useMemo(() => peersOf(core, t), [core, t]);
   const chips = strengths(core, t);
-  const sim = similarTeams(core, t);
+  const sim = useMemo(() => similarTeams(core, t, SIMILAR_COUNT), [core, t]);
+  const simRegion = useMemo(() => similarTeams(core, t, SIMILAR_COUNT, t.region), [core, t]);
   return (
     <>
       <div className="card" style={{ marginBottom: 14 }}>
@@ -87,14 +89,18 @@ function Overview({ core, t }: { core: Core; t: Team }) {
           })}
         </div>
       </div>
+      {detail && <div style={{ marginBottom: 14 }}><EloChart detail={detail} /></div>}
       {FEATURES.notes && <div style={{ marginBottom: 14 }}><Notes code={t.team} /></div>}
       <Accordion title="Extra stats" defaultOpen={!mobile}>
         <div className="kv"><span>Raw Elo</span><span>{nf(t.rating)}</span><span>CCWM rank</span><span>{t.ccwmRank ?? dash}</span>{t.lastMatchAt && <><span>Last match</span><span>{new Date(t.lastMatchAt).toLocaleDateString()}</span></>}{t.organization && <><span>Organization</span><span>{t.organization}</span></>}</div>
-        <p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>Confidence {confidenceDots(t)} of 3. {t.provisional ? COPY.provTip : ''}</p>
+        <p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>Confidence: <b style={{ color: 'var(--text)' }}>{confidenceLevel(t)}</b>. {t.provisional ? COPY.provTip : ''}</p>
       </Accordion>
-      <Accordion title="Similar teams">
-        {sim.map((s) => <div key={s.team} className="result-row" style={{ gridTemplateColumns: '1fr auto' }}><TeamCell t={s} /><ValueBadge value={s.value} tip={false} /></div>)}
-        {!sim.length && <span className="muted">No similar teams found.</span>}
+      <Accordion title="Similar teams" defaultOpen={!mobile}>
+        <p className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>{COPY.similarNote}</p>
+        <SimilarList items={sim} empty="No similar teams found." />
+      </Accordion>
+      <Accordion title={`Similar teams in ${t.region}`}>
+        <SimilarList items={simRegion} empty={`No similar teams found in ${t.region}.`} />
       </Accordion>
     </>
   );
@@ -120,20 +126,20 @@ function SoloTab({ core, t, detail }: { core: Core; t: Team; detail: TeamDetail 
 }
 
 function History({ detail }: { detail: TeamDetail }) {
-  const [metric, setMetric] = useState<'value' | 'ts' | 'elo'>('ts');
+  const [metric, setMetric] = useState<'elo' | 'ts' | 'value'>('elo');
   const h = detail.history;
-  const has = { value: h.some((x) => x.value != null), ts: h.some((x) => x.tsMu != null), elo: h.some((x) => x.rating != null) };
-  const opts = ([['value', VALUE_LABEL], ['ts', 'TrueSkill'], ['elo', 'Elo']] as const).filter(([k]) => has[k]);
-  const get = (x: typeof h[number]) => (metric === 'value' ? x.value : metric === 'ts' ? (x.tsMu != null && x.tsSigma != null ? x.tsMu - 3 * x.tsSigma : null) : x.rating);
-  const series: Series[] = [{ key: metric, label: opts.find((o) => o[0] === metric)?.[1] ?? '', color: 'var(--accent)', pts: h.map((x, i) => ({ x: i, y: get(x) })).filter((p): p is { x: number; y: number } => p.y != null) }];
+  const has = { elo: h.some((x) => x.adjRating != null), ts: h.some((x) => x.tsRating != null || x.tsMu != null), value: h.some((x) => x.value != null) };
+  const opts = ([['elo', 'Elo (adjusted)'], ['ts', 'TrueSkill'], ['value', VALUE_LABEL]] as const).filter(([k]) => has[k]);
+  const get = (x: typeof h[number]) => (metric === 'value' ? x.value : metric === 'ts' ? (x.tsRating ?? (x.tsMu != null && x.tsSigma != null ? x.tsMu - 3 * x.tsSigma : null)) : x.adjRating);
+  const series: Series[] = [{ key: metric, label: '', color: 'var(--accent)', pts: h.map((x, i) => ({ x: i, y: get(x) })).filter((p): p is { x: number; y: number } => p.y != null) }];
   const names = new Map(detail.events.map((e) => [e.eventId, e.name]));
   return (
     <div className="stack">
-      {h.length > 0 && opts.length > 0 && <div className="card">
-        <div className="row wrap" style={{ marginBottom: 8 }}><h3>Rating over time</h3><span className="spacer" />
+      <EloChart detail={detail} />
+      {h.length > 1 && opts.length > 1 && <div className="card">
+        <div className="row wrap" style={{ marginBottom: 8 }}><h3>Rating after each event</h3><span className="spacer" />
           <div className="seg" role="group" aria-label="Metric">{opts.map(([k, l]) => <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>{l}</button>)}</div></div>
         <LineChart series={series} xLabels={h.map((x) => names.get(x.eventId) ?? x.eventId)} yLabel="Rating after each event" />
-        <p className="muted" style={{ fontSize: 12.5 }}>Rating after each event, oldest first.</p>
       </div>}
       {detail.events.length > 0 && <Accordion title="Events attended" defaultOpen>
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Date</th><th>Event</th><th className="r">W-L-T</th><th className="r">OPR</th><th className="r">DPR</th><th className="r">CCWM</th></tr></thead><tbody>
@@ -142,24 +148,6 @@ function History({ detail }: { detail: TeamDetail }) {
             <td className="r num">{record(e.wins, e.losses, e.ties)}</td><td className="r num">{nf(e.opr)}</td><td className="r num">{nf(e.dpr)}</td><td className="r num">{nf(e.ccwm)}</td></tr>)}
         </tbody></table></div>
       </Accordion>}
-    </div>
-  );
-}
-
-function MatchLog({ detail }: { detail: TeamDetail }) {
-  const [ev, setEv] = useState('');
-  const list = detail.matches.filter((m) => !ev || m.eventId === ev);
-  if (!detail.matches.length) return <EmptyState>{COPY.emptyMatches}</EmptyState>;
-  return (
-    <div className="stack">
-      <select className="select" style={{ maxWidth: 360 }} aria-label="Filter by event" value={ev} onChange={(e) => setEv(e.target.value)}>
-        <option value="">All events</option>{detail.events.map((e) => <option key={e.eventId} value={e.eventId}>{e.name}</option>)}
-      </select>
-      <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Event</th><th>Match</th><th>Side</th><th>Partner</th><th>Opponents</th><th className="r">Score</th><th>Result</th></tr></thead><tbody>
-        {list.map((m, i) => <tr key={i}><td className="muted">{m.name}</td><td>{m.matchLabel ?? ''}</td><td>{m.color === 'red' ? 'Red' : m.color === 'blue' ? 'Blue' : m.color}</td>
-          <td className="mono">{m.partners.map((c) => <TeamLink key={c} code={c}>{c} </TeamLink>)}</td><td className="mono">{m.opponents.map((c) => <TeamLink key={c} code={c}>{c} </TeamLink>)}</td>
-          <td className="r num">{m.scoreFor ?? dash} to {m.scoreAgainst ?? dash}</td><td>{m.result === 'W' || /win/i.test(m.result) ? 'Win' : m.result === 'L' || /loss/i.test(m.result) ? 'Loss' : m.result || 'Tie'}{m.sitting ? ' (surrogate)' : ''}</td></tr>)}
-      </tbody></table></div>
     </div>
   );
 }
@@ -185,7 +173,7 @@ export function TeamPage() {
   if (!t) return <>{back}<EmptyState title={COPY.notFoundTeam}><Link className="btn" to="/teams">Search teams</Link></EmptyState></>;
 
   const d = detail.data;
-  const tabs = [{ key: 'overview' as Tab, label: 'Overview' }, ...(d && d.matches.length ? [{ key: 'matches' as Tab, label: 'Matches' }] : []), ...(d && (d.history.length || d.events.length) ? [{ key: 'history' as Tab, label: 'History' }] : []), { key: 'solo' as Tab, label: 'Solo' }];
+  const tabs = [{ key: 'overview' as Tab, label: 'Overview' }, { key: 'matches' as Tab, label: 'Matches' }, ...(d && (d.history.length || d.events.length) ? [{ key: 'history' as Tab, label: 'History' }] : []), { key: 'solo' as Tab, label: 'Solo' }];
   const summary = `${t.team} ${t.name} (${t.region}${t.grade ? ', ' + t.grade : ''}) - ${VALUE_LABEL} ${t.value ?? dash}, TrueSkill ${nf(t.tsRating, 1)}, Elo ${nf(t.adjRating)}, record ${record(t.wins, t.losses, t.ties)}, OPR ${nf(t.oprAvg)}, DPR ${nf(t.dprAvg)}, CCWM ${nf(t.ccwmAvg)}${t.score != null ? `, solo ${t.score} (${t.coding} coding, ${t.driving} driving)` : ''}.`;
   const copy = (txt: string) => navigator.clipboard?.writeText(txt).catch(() => {});
 
@@ -207,12 +195,12 @@ export function TeamPage() {
       </div>
       <Hero core={core} t={t} />
       {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} />}
-      {tab === 'overview' && <Overview core={core} t={t} />}
-      {tab === 'matches' && d && <MatchLog detail={d} />}
+      {tab === 'overview' && <Overview core={core} t={t} detail={d} />}
+      {tab === 'matches' && (detail.loading ? <Skeleton h={60} n={4} /> : <MatchHistory detail={d} team={t} />)}
       {tab === 'history' && d && <History detail={d} />}
       {tab === 'solo' && <SoloTab core={core} t={t} detail={d} />}
       {detail.error && <div className="muted" style={{ marginTop: 12 }}>Match history could not be loaded. <button className="btn sm" onClick={detail.retry}>Retry</button></div>}
     </>
   );
 }
-void TeamLink;
+

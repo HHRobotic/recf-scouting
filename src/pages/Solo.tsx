@@ -1,6 +1,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { SITE_NAME } from '../config/constants';
 import { COPY } from '../config/copy';
+import { Link } from 'react-router-dom';
+import { FEATURES } from '../config/features';
 import { FilterBar, gradeName } from '../components/Filters';
 import { Histogram, Scatter } from '../components/charts';
 import { TeamLink } from '../components/team';
@@ -10,8 +12,18 @@ import type { SoloRow } from '../data/types';
 import { nf } from '../lib/format';
 import { useTitle } from '../lib/hooks';
 import { useFilters } from '../lib/useFilters';
-import { gradeShort } from '../data/derive';
+import { gradeShort, naturalCompare } from '../data/derive';
 import { FreshnessBadge } from '../components/Layout';
+
+type SortKey = 'rank' | 'team' | 'region' | 'score' | 'coding' | 'driving';
+const SORTS: Record<SortKey, { label: string; dir: 'asc' | 'desc'; get: (s: SoloRow) => number | string }> = {
+  rank: { label: 'Rank', dir: 'asc', get: (s) => s.rank },
+  team: { label: 'Team', dir: 'asc', get: (s) => s.team },
+  region: { label: 'Region', dir: 'asc', get: (s) => s.eventRegion || '\uffff' },
+  score: { label: 'Combined', dir: 'desc', get: (s) => s.score },
+  coding: { label: 'Coding', dir: 'desc', get: (s) => s.coding },
+  driving: { label: 'Driving', dir: 'desc', get: (s) => s.driving },
+};
 
 function Breakdown({ s }: { s: SoloRow }) {
   const rows = [
@@ -50,11 +62,21 @@ export function Solo() {
   }, [core]);
   const f = useFilters(useMemo(() => new Set(regions.map((r) => r.name)), [regions]));
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const sortKey = (f.get('sort') ?? 'rank') as SortKey;
+  const sortDir = (f.get('dir') as 'asc' | 'desc' | null) ?? SORTS[sortKey].dir;
 
   const rows = useMemo(() => {
     const q = f.qLive.trim().toLowerCase();
-    return (core?.solo ?? []).filter((s) => (!f.region || s.eventRegion === f.region) && (!f.grade || s.grade === gradeName(f.grade)) && (!q || s.team.toLowerCase().startsWith(q.replace(/\s+/g, '')) || s.name.toLowerCase().includes(q)));
-  }, [core, f.region, f.grade, f.qLive]);
+    const m = sortDir === 'asc' ? 1 : -1;
+    const get = SORTS[sortKey].get;
+    return (core?.solo ?? [])
+      .filter((s) => (!f.region || s.eventRegion === f.region) && (!f.grade || s.grade === gradeName(f.grade)) && (!q || s.team.toLowerCase().startsWith(q.replace(/\s+/g, '')) || s.name.toLowerCase().includes(q)))
+      .sort((a, b) => {
+        const x = get(a), y = get(b);
+        const c = typeof x === 'string' || typeof y === 'string' ? naturalCompare(String(x), String(y)) : (x as number) - (y as number);
+        return m * c || a.rank - b.rank || naturalCompare(a.team, b.team); // ties keep the official order
+      });
+  }, [core, f.region, f.grade, f.qLive, sortKey, sortDir]);
   const tieRanks = useMemo(() => { const c = new Map<number, number>(); core?.solo.forEach((s) => c.set(s.rank, (c.get(s.rank) ?? 0) + 1)); return c; }, [core]);
 
   if (status === 'loading') return <TableSkeleton />;
@@ -70,6 +92,12 @@ export function Solo() {
     ['Highest driving', nf(n ? Math.max(...rows.map((r) => r.driving)) : null)],
     ['No coding', n ? `${Math.round((rows.filter((r) => r.coding === 0).length / n) * 100)}%` : '\u2014'],
   ];
+  const onSort = (k: SortKey) => f.set(k === sortKey ? { sort: k, dir: sortDir === 'asc' ? 'desc' : 'asc' } : { sort: k, dir: SORTS[k].dir });
+  const SortTh = ({ k, right }: { k: SortKey; right?: boolean }) => (
+    <th className={right ? 'r' : ''} aria-sort={sortKey === k ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button type="button" onClick={() => onSort(k)}>{SORTS[k].label}{sortKey === k && <span className="arrow" aria-hidden="true"> {sortDir === 'asc' ? '\u25B2' : '\u25BC'}</span>}</button>
+    </th>
+  );
   const toggle = (c: string) => setOpen((s) => { const x = new Set(s); x.has(c) ? x.delete(c) : x.add(c); return x; });
 
   return (
@@ -88,7 +116,11 @@ export function Solo() {
         <div className="tbl-wrap" style={{ maxHeight: 'calc(100vh - 230px)' }}>
           <table className="tbl">
             <thead><tr>
-              <th className="r">#</th><th className="r">Rank</th><th>Team</th><th>Region</th><th>Grade</th><th className="r">Combined</th><th className="r">Coding</th><th className="r">Driving</th><th style={{ minWidth: 140 }}>Split</th><th>Event</th>
+              <th className="r">#</th>
+              {(['rank', 'team', 'region'] as SortKey[]).map((k) => <SortTh key={k} k={k} right={k === 'rank'} />)}
+              <th>Grade</th>
+              {(['score', 'coding', 'driving'] as SortKey[]).map((k) => <SortTh key={k} k={k} right />)}
+              <th style={{ minWidth: 140 }}>Split</th><th>Event</th>
             </tr></thead>
             <tbody>
               {rows.map((s, i) => {
@@ -105,7 +137,7 @@ export function Solo() {
                       <td className="r num" style={{ fontWeight: 650, fontSize: 16 }}>{s.score}</td>
                       <td className="r num">{s.coding}</td><td className="r num">{s.driving}</td>
                       <td><div className="split" role="img" aria-label={`Coding ${s.coding}, driving ${s.driving}`} style={{ width: `${(s.score / max) * 100}%` }}><i className="c" style={{ width: `${(s.coding / s.score) * 100}%` }} /><i className="d" style={{ width: `${(s.driving / s.score) * 100}%` }} /></div></td>
-                      <td className="muted" style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.event ?? '\u2014'}</td>
+                      <td className="muted" style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.eventId && s.event && FEATURES.events ? <Link to={`/event/${s.eventId}`} className="teamlink" onClick={(e) => e.stopPropagation()}>{s.event}</Link> : s.event ?? '\u2014'}</td>
                     </tr>
                     {isOpen && <tr className="expanded"><td /><td colSpan={9}><Breakdown s={s} /></td></tr>}
                   </Fragment>

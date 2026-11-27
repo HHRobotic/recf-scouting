@@ -2,12 +2,13 @@ import { useMemo } from 'react';
 import { ALLIANCE_SIZE, ENSEMBLE_ELO_WEIGHT, SITE_NAME, VALUE_LABEL } from '../config/constants';
 import { COPY } from '../config/copy';
 import { TeamInput } from '../components/TeamInput';
-import { EmptyState, ErrorState, Skeleton, Tip } from '../components/ui';
+import { EmptyState, ErrorState, InfoTip, Skeleton, Tip } from '../components/ui';
 import { normCode } from '../data/derive';
 import { useData } from '../data/DataContext';
 import { predict } from '../data/predict';
 import type { Team } from '../data/types';
 import { nf } from '../lib/format';
+import { Delta } from '../components/team';
 import { useParams2, useTitle } from '../lib/hooks';
 
 const slots = (v: string | null) => Array.from({ length: ALLIANCE_SIZE }, (_, i) => (v ?? '').split(',')[i]?.trim() ?? '');
@@ -51,13 +52,34 @@ export function Predict() {
         {!pred ? <EmptyState>Enter at least one team on each side to see an estimate.</EmptyState> : (<>
           <div className="headline">{pred.headline}</div>
           <div className="muted" style={{ margin: '2px 0 10px' }}>Estimated chance to win</div>
-          <div className="bigsplit" role="img" aria-label={`Red ${pr} percent, Blue ${100 - pr!} percent`}>
-            <div className={`r ${pred.favored === 'red' ? 'fav' : ''}`} style={{ width: `${pr}%`, minWidth: 64 }}>Red {pr}%</div>
-            <div className={`b ${pred.favored === 'blue' ? 'fav' : ''}`} style={{ width: `${100 - pr!}%`, minWidth: 64 }}>Blue {100 - pr!}%</div>
+          <div className="bigsplit" role="img" aria-label={`Red ${pr} percent, Blue ${100 - pr!} percent. Likely range for Red ${pred.range.lo} to ${pred.range.hi} percent.`}>
+            <div className={`seg-r ${pred.favored === 'red' ? 'fav' : ''}`} style={{ width: `${pr}%` }}>Red {pr}%</div>
+            <div className={`seg-b ${pred.favored === 'blue' ? 'fav' : ''}`} style={{ width: `${100 - pr!}%` }}>Blue {100 - pr!}%</div>
+            <div className="range" style={{ left: `${pred.range.lo}%`, width: `${Math.max(pred.range.hi - pred.range.lo, 1)}%` }} />
+            <div className="mid" style={{ left: `${pr}%` }} />
           </div>
+          <div className="range-key"><i /><span>Likely range: Red {pred.range.lo}% to {pred.range.hi}%, Blue {100 - pred.range.hi}% to {100 - pred.range.lo}%</span><InfoTip text={COPY.predictRange} label="About the range" /></div>
           <p style={{ marginTop: 12 }}><Tip text={COPY.predictConfidence}><b>Confidence: {pred.confidence}</b></Tip> <span className="muted">The teams have played at least {pred.minMatches} matches each.</span></p>
           <div className="warns">{pred.poolMix && <span>{COPY.predictPool}</span>}{pred.provisional && <span>{COPY.predictProvisional}</span>}{pred.duplicate && <span>{COPY.predictDuplicate}</span>}</div>
         </>)}
+        {pred?.score && (
+          <div style={{ marginTop: 18 }}>
+            <h3>Estimated score <InfoTip text={COPY.predictScore} label="About the score estimate" /></h3>
+            <div className="row" style={{ gap: 18, marginTop: 6 }}>
+              <span><span className="muted">Red</span> <b className="num" style={{ fontSize: 26, color: 'var(--side-red)' }}>{Math.round(pred.score.red)}</b></span>
+              <span className="muted">to</span>
+              <span><span className="muted">Blue</span> <b className="num" style={{ fontSize: 26, color: 'var(--side-blue)' }}>{Math.round(pred.score.blue)}</b></span>
+            </div>
+          </div>
+        )}
+        {pred?.elo && (
+          <div style={{ marginTop: 18 }}>
+            <h3>Elo change <InfoTip text={COPY.predictElo} label="About the Elo change" /></h3>
+            <div className="tbl-wrap" style={{ maxWidth: 520, marginTop: 6 }}><table className="tbl"><thead><tr><th>Team</th><th className="r">If Red wins</th><th className="r">If Blue wins</th></tr></thead><tbody>
+              {pred.elo.map((c) => <tr key={c.team.team}><td><b className="mono">{c.team.team}</b> <span className="muted">{c.side === 'red' ? 'Red' : 'Blue'}</span></td><td className="r"><Delta v={c.ifRedWins} /></td><td className="r"><Delta v={c.ifBlueWins} /></td></tr>)}
+            </tbody></table></div>
+          </div>
+        )}
         <div style={{ marginTop: 18 }}>
           <h3>How this is estimated</h3>
           <p className="muted" style={{ margin: '4px 0 10px', maxWidth: '75ch' }}>{COPY.predictMethod}{ENSEMBLE_ELO_WEIGHT !== 0.5 ? ` Elo counts for ${Math.round(ENSEMBLE_ELO_WEIGHT * 100)}%.` : ''}</p>

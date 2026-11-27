@@ -1,4 +1,4 @@
-import { SITE_NAME, STALE_AFTER_HOURS, VALUE_LABEL } from '../config/constants';
+import { SITE_NAME, VALUE_LABEL } from '../config/constants';
 import { COPY } from '../config/copy';
 import { useData } from '../data/DataContext';
 import { fmtDateTime } from '../lib/format';
@@ -25,7 +25,7 @@ export function About() {
       <div className="stack" style={{ gap: 18 }}>
         {SECTIONS.map((s) => <section key={s.id} id={s.id}><h2 style={{ marginBottom: 4 }}>{s.title}</h2><p className="muted">{s.body}</p></section>)}
         <section id="data"><h2 style={{ marginBottom: 4 }}>Data and updates</h2>
-          <p className="muted">{COPY.dataSource} {meta?.generatedAt ? COPY.freshnessHover(fmtDateTime(meta.generatedAt)) + '.' : ''} The page shows an amber badge when data is more than {STALE_AFTER_HOURS} hours old. {COPY.updateNote}</p></section>
+          <p className="muted">{COPY.dataSource} {meta?.generatedAt ? COPY.freshnessHover(fmtDateTime(meta.generatedAt)) + '.' : ''} {COPY.updateNote}{meta?.methodVersion ? ` Rating method version ${meta.methodVersion}.` : ''}</p></section>
         <section id="privacy"><h2 style={{ marginBottom: 4 }}>Privacy</h2><p className="muted">There are no accounts and no tracking cookies. Your watchlist, notes, and filter choices are saved on this device only.</p></section>
         <p className="muted">{COPY.disclaimer}</p>
       </div>

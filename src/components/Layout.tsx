@@ -46,10 +46,10 @@ export function FreshnessBadge() {
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 30_000); return () => clearInterval(id); }, []);
   if (!meta?.generatedAt) return null; // never invent a time
-  const stale = Date.now() - Date.parse(meta.generatedAt) > STALE_AFTER_HOURS * 3_600_000;
+  const stale = meta.freshness === 'built' && Date.now() - Date.parse(meta.generatedAt) > STALE_AFTER_HOURS * 3_600_000;
   return (
-    <Tip text={COPY.freshnessHover(fmtDateTime(meta.generatedAt))}>
-      <span className={`fresh ${stale ? 'stale' : ''}`}><span className="dot" />{COPY.freshnessUpdated(timeAgo(meta.generatedAt))}</span>
+    <Tip prefer="top" text={(meta.degraded ? COPY.freshnessDegraded + ' ' : '') + (meta.freshness === 'built' ? COPY.freshnessHover(fmtDateTime(meta.generatedAt)) : COPY.freshnessChangedHover(fmtDateTime(meta.generatedAt)))}>
+      <span className={`fresh ${stale || meta.degraded ? 'stale' : ''}`}><span className="dot" />{meta.freshness === 'built' ? COPY.freshnessUpdated(timeAgo(meta.generatedAt)) : COPY.freshnessChanged(timeAgo(meta.generatedAt))}</span>
     </Tip>
   );
 }

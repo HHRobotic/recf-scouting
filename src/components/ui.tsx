@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { COPY } from '../config/copy';
 
 const P: Record<string, string> = {
@@ -29,62 +30,69 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-/** Tooltip that opens on hover, focus, or tap. Wrap any inline content, or use InfoTip for an (i) icon. */
-export function Tip({ text, children, as = 'span' }: { text: string; children: ReactNode; as?: 'span' | 'button' }) {
+/**
+ * Tooltip logic shared by Tip and InfoTip. The popup is drawn in a portal on <body> so table headers
+ * (which clip and never wrap) cannot affect it. It wraps to a readable width, stays inside the screen,
+ * and flips above the trigger when there is no room below (or always above with prefer="top").
+ */
+function useTip(prefer: 'top' | 'bottom') {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const ref = useRef<HTMLElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const anchor = useRef<HTMLElement>(null);
+  const pop = useRef<HTMLSpanElement>(null);
   const id = useId();
   useLayoutEffect(() => {
-    if (!open || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    setPos({ x: Math.min(Math.max(8, r.left), window.innerWidth - 296), y: r.bottom + 6 });
-  }, [open]);
+    if (!open || !anchor.current || !pop.current) { setPos(null); return; }
+    const a = anchor.current.getBoundingClientRect(), p = pop.current.getBoundingClientRect(), m = 8, gap = 6;
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+    const x = clamp(a.left + a.width / 2 - p.width / 2, m, window.innerWidth - p.width - m);
+    const below = a.bottom + gap, above = a.top - gap - p.height;
+    const fitsBelow = below + p.height <= window.innerHeight - m, fitsAbove = above >= m;
+    const y = prefer === 'top' ? (fitsAbove ? above : below) : fitsBelow ? below : fitsAbove ? above : m;
+    setPos({ x, y: clamp(y, m, window.innerHeight - p.height - m) });
+  }, [open, prefer]);
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    const c = (e: Event) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const close = () => setOpen(false);
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const c = (e: Event) => anchor.current && !anchor.current.contains(e.target as Node) && close();
     document.addEventListener('keydown', k);
     document.addEventListener('pointerdown', c);
-    return () => { document.removeEventListener('keydown', k); document.removeEventListener('pointerdown', c); };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { document.removeEventListener('keydown', k); document.removeEventListener('pointerdown', c); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
   }, [open]);
-  const props = {
-    ref: ref as any, 'aria-describedby': open ? id : undefined,
+  const handlers = {
     onMouseEnter: () => setOpen(true), onMouseLeave: () => setOpen(false),
     onFocus: () => setOpen(true), onBlur: () => setOpen(false),
     onClick: (e: React.MouseEvent) => { e.stopPropagation(); setOpen((o) => !o); },
   };
-  const Tag = as as any;
+  const popup = (text: string) =>
+    open ? createPortal(
+      <span role="tooltip" id={id} ref={pop} className="tip-pop" style={pos ? { left: pos.x, top: pos.y } : { left: 0, top: 0, visibility: 'hidden' }}>{text}</span>,
+      document.body,
+    ) : null;
+  return { anchor, id, open, handlers, popup };
+}
+
+/** Wrap any inline content to give it a tooltip. Opens on hover, keyboard focus, or tap. */
+export function Tip({ text, children, prefer = 'bottom' }: { text: string; children: ReactNode; prefer?: 'top' | 'bottom' }) {
+  const t = useTip(prefer);
   return (
     <>
-      <Tag {...props} type={as === 'button' ? 'button' : undefined} className={as === 'button' ? 'tipped' : 'tipped'} tabIndex={0}>{children}</Tag>
-      {open && <span role="tooltip" id={id} className="tip-pop" style={{ left: pos.x, top: pos.y }}>{text}</span>}
+      <span ref={t.anchor as React.RefObject<HTMLSpanElement>} className="tipped" tabIndex={0} aria-describedby={t.open ? t.id : undefined} {...t.handlers}>{children}</span>
+      {t.popup(text)}
     </>
   );
 }
-export function InfoTip({ text, label = 'More information' }: { text: string; label?: string }) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  const ref = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  useLayoutEffect(() => {
-    if (!open || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    setPos({ x: Math.min(Math.max(8, r.left - 8), window.innerWidth - 296), y: r.bottom + 6 });
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    const c = (e: Event) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    document.addEventListener('keydown', k); document.addEventListener('pointerdown', c);
-    return () => { document.removeEventListener('keydown', k); document.removeEventListener('pointerdown', c); };
-  }, [open]);
+
+/** A small (i) button that shows the same tooltip. */
+export function InfoTip({ text, label = 'More information', prefer = 'bottom' }: { text: string; label?: string; prefer?: 'top' | 'bottom' }) {
+  const t = useTip(prefer);
   return (
     <>
-      <button ref={ref} type="button" className="info" aria-label={label} aria-describedby={open ? id : undefined}
-        onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
-        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>i</button>
-      {open && <span role="tooltip" id={id} className="tip-pop" style={{ left: pos.x, top: pos.y }}>{text}</span>}
+      <button ref={t.anchor as React.RefObject<HTMLButtonElement>} type="button" className="info" aria-label={label} aria-describedby={t.open ? t.id : undefined} {...t.handlers}>i</button>
+      {t.popup(text)}
     </>
   );
 }

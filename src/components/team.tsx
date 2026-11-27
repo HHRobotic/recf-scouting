@@ -89,3 +89,11 @@ export function PartBar({ label, v, weight }: { label: string; v: number | null;
 
 export const IconStar = () => <Icon name="star" size={15} />;
 export { InfoTip };
+
+/** "+12.4" in green, "-8.1" in red. Renders nothing when the change is not published. */
+export function Delta({ v, size = 'sm' }: { v: number | null | undefined; size?: 'sm' | 'lg' }) {
+  if (v == null) return null;
+  const r = Math.round(v * 10) / 10;
+  const cls = r > 0 ? 'up' : r < 0 ? 'down' : 'flat';
+  return <span className={`delta ${size} ${cls}`} title="Elo change">{r > 0 ? '+' : r < 0 ? '\u2212' : ''}{Math.abs(r).toFixed(1)}</span>;
+}

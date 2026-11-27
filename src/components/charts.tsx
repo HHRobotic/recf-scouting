@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const W = 560;
 
@@ -56,23 +56,42 @@ export function Scatter({ pts }: { pts: { team: string; x: number; y: number }[]
 }
 
 export interface Series { key: string; label: string; color: string; pts: { x: number; y: number }[] }
+
+/** Line chart that measures its container, so text stays a readable size at any width. */
 export function LineChart({ series, xLabels, yLabel }: { series: Series[]; xLabels: string[]; yLabel: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(W);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const upd = () => setW(Math.max(280, Math.round(el.clientWidth)));
+    upd();
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const all = series.flatMap((s) => s.pts);
   if (!all.length) return null;
   const ys = all.map((p) => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
-  const n = Math.max(xLabels.length - 1, 1), H = 220, L = 42, B = 26;
-  const px = (i: number) => L + (i / n) * (W - L - 12), py = (v: number) => 10 + (1 - (v - lo) / span) * (H - B - 20);
+  const n = Math.max(xLabels.length - 1, 1), H = 220, L = 44, B = 26;
+  const px = (i: number) => L + (i / n) * (w - L - 14), py = (v: number) => 10 + (1 - (v - lo) / span) * (H - B - 20);
+  // Show a label only where there is room, and never the same text twice in a row.
+  const step = Math.max(1, Math.ceil(xLabels.length / Math.max(2, Math.floor((w - L) / 90))));
+  let prev = '';
+  const shown = xLabels.map((l, i) => { const ok = i % step === 0 && l !== prev; if (ok) prev = l; return ok; });
   return (
-    <svg className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={yLabel}>
-      {[0, 0.5, 1].map((f) => <g key={f}><line className="gridline" x1={L} x2={W - 8} y1={py(lo + f * span)} y2={py(lo + f * span)} /><text x={L - 6} y={py(lo + f * span) + 4} textAnchor="end">{Math.round(lo + f * span)}</text></g>)}
-      {xLabels.map((l, i) => (xLabels.length < 8 || i % Math.ceil(xLabels.length / 6) === 0) && <text key={i} x={px(i)} y={H - 6} textAnchor="middle">{l.length > 12 ? l.slice(0, 11) + '\u2026' : l}</text>)}
-      {series.map((s) => (
-        <g key={s.key}>
-          <polyline fill="none" stroke={s.color} strokeWidth="2" points={s.pts.map((p) => `${px(p.x)},${py(p.y)}`).join(' ')} />
-          {s.pts.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r="3.2" fill={s.color}><title>{`${s.label}: ${Math.round(p.y * 10) / 10}`}</title></circle>)}
-        </g>
-      ))}
-    </svg>
+    <div ref={box} style={{ width: '100%' }}>
+      <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={yLabel} style={{ display: 'block', overflow: 'visible' }} className="chart-svg-fixed">
+        {[0, 0.5, 1].map((f) => <g key={f}><line className="gridline" x1={L} x2={w - 8} y1={py(lo + f * span)} y2={py(lo + f * span)} /><text x={L - 6} y={py(lo + f * span) + 4} textAnchor="end">{Math.round(lo + f * span)}</text></g>)}
+        {xLabels.map((l, i) => shown[i] && <text key={i} x={px(i)} y={H - 6} textAnchor="middle">{l.length > 14 ? l.slice(0, 13) + '\u2026' : l}</text>)}
+        {series.map((s) => (
+          <g key={s.key}>
+            <polyline fill="none" stroke={s.color} strokeWidth="2" points={s.pts.map((p) => `${px(p.x)},${py(p.y)}`).join(' ')} />
+            {s.pts.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r={s.pts.length > 40 ? 2 : 3.2} fill={s.color}><title>{`${s.label}${s.label ? ': ' : ''}${Math.round(p.y * 10) / 10}`}</title></circle>)}
+          </g>
+        ))}
+      </svg>
+    </div>
   );
 }
 

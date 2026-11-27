@@ -1,6 +1,7 @@
 // Every tunable number and name lives here. Change it once, it changes everywhere.
 
-export const SITE_NAME = 'RECF Scout';
+export const SITE_NAME = 'RECF Scouting';
+export const SITE_URL = 'https://recf-scouting.pages.dev';
 /** The wordmark is drawn from SITE_NAME: first word muted, the rest in the accent color. */
 export const [SITE_WORD_A, ...SITE_REST] = SITE_NAME.split(' ');
 export const SITE_WORD_B = SITE_REST.join(' ');
@@ -8,14 +9,20 @@ export const SITE_WORD_B = SITE_REST.join(' ');
 export const VALUE_LABEL = 'Team Rating';
 export const VALUE_SHORT = 'Team Rating';
 
-/** Where the backend publishes JSON. Set VITE_DATA_BASE_URL at build time to point at GitHub Pages. */
-export const DATA_BASE: string = (import.meta.env.VITE_DATA_BASE_URL as string | undefined) ?? '/data';
-export const DATA_API_PATH = 'v1'; // backend contract version folder
-/** CSV files bundled with the site, used until the backend publishes JSON. */
-export const CSV_BASE = DATA_BASE;
+/**
+ * Where the data repo publishes its files (HHRobotic/recf-scout-data, branch main, folder out/).
+ * Override at build time with VITE_CSV_BASE_URL. No trailing slash.
+ */
+export const CSV_BASE: string =
+  ((import.meta.env.VITE_CSV_BASE_URL as string | undefined) || 'https://raw.githubusercontent.com/HHRobotic/recf-scout-data/main/out').replace(/\/+$/, '');
+/** Optional extra files (events, per-team match history) live in <CSV_BASE>/v1/. Written by export_history.py. */
+export const DETAIL_PATH = 'v1';
+/** Used only for the "data last changed" time when the data repo has no meta.json. */
+export const DATA_REPO = (import.meta.env.VITE_DATA_REPO as string | undefined) || 'HHRobotic/recf-scout-data';
+export const DATA_REPO_FILE = 'out/ratings.csv';
 
 export const STALE_AFTER_HOURS = 3;
-export const MANIFEST_POLL_MS = 60_000;
+export const MANIFEST_POLL_MS = 300_000; // GitHub's API allows 60 unauthenticated calls per hour per visitor
 
 export const PROVISIONAL_MATCHES = 5;
 export const ALLIANCE_SIZE = 2; // 1 to 3
@@ -28,6 +35,9 @@ export const CLOSE_MATCH_MARGIN = 8; // within 8 points of 50% reads as "Close m
 export const CONFIDENCE_HIGH_MATCHES = 25;
 export const CONFIDENCE_MEDIUM_MATCHES = 10;
 export const TRUESKILL_BETA = 25 / 6;
+// Elo update constants. These mirror recf_elo.py and are used only to preview rating changes in the predictor.
+export const ELO_K_MAX = 40, ELO_K_MIN = 16, ELO_K_DECAY_MATCHES = 30, ELO_WIN_FLOOR = 0.3, ELO_MAX_DELTA = 32;
+export const RANGE_MARGIN = { Low: 10, Medium: 6, High: 3 } as const; // widens the win-chance range, in percentage points
 
 // Team Rating weights shown in the breakdown (must match the backend config)
 export const VALUE_PARTS = [
@@ -53,6 +63,10 @@ export const STRENGTH_CODING_TOP = 0.15;
 export const STRENGTH_DRIVING_TOP = 0.15;
 export const STRENGTH_DPR_TOP = 0.1;
 export const STRENGTH_OPR_TOP = 0.1;
+
+/** Similar teams compare the four rating parts. A part one team has and the other lacks counts as this many points apart. */
+export const SIMILAR_MISSING_PART_PENALTY = 25;
+export const SIMILAR_COUNT = 5;
 
 export const TABLE_ROW_PX = { desktop: 36, compact: 30, mobile: 44 };
 export const PAGE_SIZE_CARDS = 40;

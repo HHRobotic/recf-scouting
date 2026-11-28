@@ -5,7 +5,7 @@ import { COPY } from '../config/copy';
 import { FEATURES } from '../config/features';
 import { Delta, TeamCell, TeamLink, ValueBadge } from '../components/team';
 import { Bracket } from '../components/Bracket';
-import { EmptyState, ErrorState, Icon, Skeleton, Tabs } from '../components/ui';
+import { EmptyState, ErrorState, Icon, InfoTip, Skeleton, Tabs } from '../components/ui';
 import { gradeShort, normCode } from '../data/derive';
 import { useData, useResource } from '../data/DataContext';
 import { loadEvent } from '../data/load';
@@ -14,26 +14,11 @@ import { fmtRange, nf, record } from '../lib/format';
 import { useTitle } from '../lib/hooks';
 import { watchStore } from '../lib/store';
 import { statusChip } from './Events';
+import { computeStandings } from '../data/standings';
 
 const ROUND_NAME: Record<number, string> = { 2: 'Qualification', 6: 'Round of 16', 3: 'Quarterfinals', 4: 'Semifinals', 5: 'Finals' };
 const ROUND_ORDER = [2, 6, 3, 4, 5];
 type TabKey = 'standings' | 'matches' | 'playoffs' | 'teams' | 'solo';
-
-/** Fallback when the RECF has not published rankings: work the order out from qualification results. */
-function derivedStandings(d: EventDetail) {
-  const m = new Map<string, { w: number; l: number; t: number }>();
-  for (const x of d.matchList.filter((x) => x.round === 2 && x.scored && x.red.score != null && x.blue.score != null)) {
-    for (const [mine, theirs, side] of [[x.red.score!, x.blue.score!, x.red], [x.blue.score!, x.red.score!, x.blue]] as const)
-      for (const t of side.teams) {
-        if (t.sitting) continue;
-        const r = m.get(t.code) ?? { w: 0, l: 0, t: 0 };
-        mine > theirs ? r.w++ : mine < theirs ? r.l++ : r.t++;
-        m.set(t.code, r);
-      }
-  }
-  return [...m].map(([team, r]) => ({ team, ...r, wp: 2 * r.w + r.t, n: r.w + r.l + r.t }))
-    .sort((a, b) => b.wp - a.wp || b.w / (b.n || 1) - a.w / (a.n || 1) || a.team.localeCompare(b.team, undefined, { numeric: true }));
-}
 
 function MatchCard({ m, watch }: { m: EventMatch; watch: string[] }) {
   const win = m.scored && m.red.score != null && m.blue.score != null && m.red.score !== m.blue.score ? (m.red.score > m.blue.score ? 'red' : 'blue') : null;
@@ -67,7 +52,7 @@ export function EventPage() {
   const d = res.data;
   useTitle(d ? `${d.name} | ${SITE_NAME}` : `Event | ${SITE_NAME}`);
   useEffect(() => { setTab(null); setDivision(''); setRound(''); }, [id]);
-  const derived = useMemo(() => (d ? derivedStandings(d) : []), [d]);
+  const standings = useMemo(() => (d ? computeStandings(d) : []), [d]);
   const teamCodes = useMemo(() => {
     const s = new Set<string>();
     d?.registered.forEach((t) => s.add(t.code));
@@ -85,17 +70,17 @@ export function EventPage() {
   const T = (c: string) => core.byCode.get(normCode(c));
   const reg = new Map(d.registered.map((t) => [t.code, t]));
   const multiDiv = d.divisions.length > 1;
-  const rankings = d.rankings.filter((r) => !division || r.division === division);
-  const hasRankings = d.rankings.length > 0;
+  const shownStandings = standings.filter((r) => !division || r.division === division);
+  const showElo = standings.some((r) => r.elo != null);
   const hasBracket = d.matchList.some((m) => [3, 4, 5, 6].includes(m.round));
-  const hasStandings = hasRankings || derived.length > 0;
+  const hasStandings = standings.length > 0;
   const hasMatches = d.matchList.some((m) => m.round !== 1);
   const rounds = ROUND_ORDER.filter((r) => d.matchList.some((m) => m.round === r));
   const matches = d.matchList.filter((m) => m.round !== 1 && (!round || String(m.round) === round) && (!division || m.division === division) &&
     (!mineOnly || [...m.red.teams, ...m.blue.teams].some((t) => watch.includes(t.code))) &&
     (!tq || [...m.red.teams, ...m.blue.teams].some((t) => t.code.toLowerCase().startsWith(tq.toLowerCase()))))
     .sort((a, b) => ROUND_ORDER.indexOf(a.round) - ROUND_ORDER.indexOf(b.round) || a.instance - b.instance || a.matchnum - b.matchnum);
-  const dMap = new Map(derived.map((s) => [s.team, s]));
+  const dMap = new Map(standings.filter((r) => !division || r.division === division).map((r) => [r.team, r]));
   const statMap = new Map(d.teamStats.map((s) => [s.team, s]));
   const soloSorted = [...d.solo].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
   const tabs: { key: TabKey; label: string }[] = [
@@ -122,19 +107,23 @@ export function EventPage() {
       {active === 'standings' && (
         <>
           {divisionSelect && <div className="filters">{divisionSelect}</div>}
-          {hasRankings ? (
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th className="r">Rank</th><th>Team</th><th className="r">W-L-T</th><th className="r">WP</th><th className="r">AP</th><th className="r">SP</th><th className="r">{VALUE_LABEL}</th><th className="r">TrueSkill</th></tr></thead><tbody>
-              {rankings.map((r) => { const t = T(r.team); return (
-                <tr key={`${r.division}-${r.team}`} style={watch.includes(r.team) ? { boxShadow: 'inset 3px 0 0 var(--secondary)' } : undefined}>
-                  <td className="r num">{r.rank ?? '\u2014'}</td><td>{t ? <TeamCell t={t} /> : <TeamLink code={r.team}>{r.team}</TeamLink>}</td>
-                  <td className="r num">{record(r.wins ?? 0, r.losses ?? 0, r.ties ?? 0)}</td><td className="r num">{nf(r.wp)}</td><td className="r num">{nf(r.ap)}</td><td className="r num">{nf(r.sp)}</td>
-                  <td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td></tr>); })}
-            </tbody></table><p className="muted" style={{ fontSize: 12.5, padding: 10 }}>Official qualification rankings. WP is win points, AP is autonomous points, SP is strength of schedule points.</p></div>
-          ) : (
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th className="r">#</th><th>Team</th><th className="r">W-L-T</th><th className="r">{VALUE_LABEL}</th><th className="r">TrueSkill</th></tr></thead><tbody>
-              {derived.map((s, i) => { const t = T(s.team); return <tr key={s.team}><td className="r num muted">{i + 1}</td><td>{t ? <TeamCell t={t} /> : <TeamLink code={s.team}>{s.team}</TeamLink>}</td><td className="r num">{record(s.w, s.l, s.t)}</td><td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td></tr>; })}
-            </tbody></table><p className="muted" style={{ fontSize: 12.5, padding: 10 }}>Official rankings are not published for this event, so the order is worked out from qualification results (2 points per win, 1 per tie).</p></div>
-          )}
+          <div className="tbl-wrap"><table className="tbl"><thead><tr>
+            <th className="r">Rank</th>{multiDiv && !division && <th>Division</th>}<th>Team</th><th className="r">W-L-T</th>
+            <th className="r">WP <InfoTip text={COPY.wpTip} label="About WP" /></th><th className="r">SP <InfoTip text={COPY.spTip} label="About SP" /></th>
+            <th className="r">CCWM <InfoTip text={COPY.eventStatTip} label="About CCWM at this event" /></th><th className="r">OPR</th><th className="r">DPR</th>
+            {showElo && <th className="r">Elo <InfoTip text={COPY.eventEloTip} label="About Elo change" /></th>}
+            <th className="r">{VALUE_LABEL}</th><th className="r">TrueSkill</th>
+          </tr></thead><tbody>
+            {shownStandings.map((r) => { const t = T(r.team), x = statMap.get(r.team); return (
+              <tr key={`${r.division}-${r.team}`} style={watch.includes(r.team) ? { boxShadow: 'inset 3px 0 0 var(--secondary)' } : undefined}>
+                <td className="r num">{r.rank}</td>
+                {multiDiv && !division && <td className="muted">{d.divisions.find((x2) => x2.id === r.division)?.name ?? r.division}</td>}
+                <td>{t ? <TeamCell t={t} /> : <TeamLink code={r.team}>{r.team}</TeamLink>}</td>
+                <td className="r num">{record(r.w, r.l, r.t)}</td><td className="r num">{r.wp.toFixed(2)}</td><td className="r num">{r.sp.toFixed(1)}</td>
+                <td className="r num">{nf(x?.ccwm, 1)}</td><td className="r num">{nf(x?.opr, 1)}</td><td className="r num">{nf(x?.dpr, 1)}</td>
+                {showElo && <td className="r"><Delta v={r.elo} /></td>}
+                <td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td></tr>); })}
+          </tbody></table><p className="muted" style={{ fontSize: 12.5, padding: 10 }}>{COPY.standingsNote}</p></div>
         </>
       )}
 
@@ -151,11 +140,11 @@ export function EventPage() {
       {active === 'playoffs' && <Bracket matches={d.matchList.filter((m) => !division || m.division === division)} />}
 
       {active === 'teams' && (teamCodes.length ? <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Team</th><th>Region</th><th className="r">{VALUE_LABEL}</th><th className="r">TrueSkill</th><th className="r">Elo</th><th className="r">At this event</th><th className="r">OPR</th><th className="r">DPR</th><th className="r">CCWM</th></tr></thead><tbody>
-        {sorted.map((c) => { const t = T(c), r = reg.get(c), x = statMap.get(c), s = dMap.get(c), rk = d.rankings.find((k) => k.team === c);
+        {sorted.map((c) => { const t = T(c), r = reg.get(c), x = statMap.get(c), s = dMap.get(c);
           return <tr key={c}><td>{t ? <TeamCell t={t} star /> : <span className="teamcell"><span className="code">{c}</span><span className="nm">{r?.name}</span></span>}</td>
             <td className="muted">{r?.region ?? t?.region ?? '\u2014'} {(r?.grade ?? t?.grade) && <span className="gchip">{gradeShort(r?.grade ?? t?.grade ?? null)}</span>}</td>
             <td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td><td className="r num">{nf(t?.adjRating)}</td>
-            <td className="r num">{rk ? record(rk.wins ?? 0, rk.losses ?? 0, rk.ties ?? 0) : s ? record(s.w, s.l, s.t) : '\u2014'}</td>
+            <td className="r num">{s ? record(s.w, s.l, s.t) : '\u2014'}</td>
             <td className="r num">{nf(x?.opr)}</td><td className="r num">{nf(x?.dpr)}</td><td className="r num">{nf(x?.ccwm)}</td></tr>; })}
       </tbody></table></div> : <EmptyState>No teams listed for this event yet.</EmptyState>)}
 

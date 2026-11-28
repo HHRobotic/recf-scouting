@@ -87,8 +87,11 @@ export function Ratings() {
 
   const ctx: ColCtx = { core, rankMap: core.overall(metric), rankLabel: `${activeMetricLabel(sortKey)} rank`, selected, toggle };
   const cols = colsForPreset(prefs.preset, prefs.cols);
+  // A header must never be cut off: widen the column to fit its label (it changes with the sort, e.g. "Team Rating rank"),
+  // and the header also wraps onto a second line if the screen is tight.
+  const fitWidth = (c: typeof cols[number]) => Math.max(c.width, Math.ceil(colLabel(c, ctx).length * 7.4) + (c.tip ? 26 : 12) + (c.sort ? 18 : 0) + 16);
   const gridCols: GridCol<Team>[] = cols.map((c) => ({
-    key: c.key, header: colLabel(c, ctx), width: c.width, align: c.align, sticky: c.sticky, sortable: !!c.sort,
+    key: c.key, header: colLabel(c, ctx), width: fitWidth(c), align: c.align, sticky: c.sticky, sortable: !!c.sort,
     tip: c.tip ? <InfoTip text={c.tip} label={`About ${colLabel(c, ctx)}`} /> : undefined,
     render: (t, i) => c.cell(t, i, ctx),
   }));

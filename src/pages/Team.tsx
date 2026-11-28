@@ -13,7 +13,9 @@ import type { Team, TeamDetail } from '../data/types';
 import { nf, pct, record } from '../lib/format';
 import { useIsMobile, useTitle } from '../lib/hooks';
 import { notesStore, pushRecent } from '../lib/store';
-import { EloChart, MatchHistory, SimilarList } from '../components/TeamHistory';
+import { EloChart, MatchHistory, SimilarList, UpcomingCard } from '../components/TeamHistory';
+import { useUpcomingEvents } from '../data/upcoming';
+import type { UpcomingEvent } from '../data/types';
 
 type Tab = 'overview' | 'matches' | 'history' | 'solo';
 const dash = '\u2014';
@@ -63,7 +65,7 @@ function Notes({ code }: { code: string }) {
   );
 }
 
-function Overview({ core, t, detail }: { core: Core; t: Team; detail: TeamDetail | null }) {
+function Overview({ core, t, detail, upcoming, upcomingLoading }: { core: Core; t: Team; detail: TeamDetail | null; upcoming: UpcomingEvent[]; upcomingLoading: boolean }) {
   const mobile = useIsMobile();
   const peers = useMemo(() => peersOf(core, t), [core, t]);
   const chips = strengths(core, t);
@@ -71,6 +73,7 @@ function Overview({ core, t, detail }: { core: Core; t: Team; detail: TeamDetail
   const simRegion = useMemo(() => similarTeams(core, t, SIMILAR_COUNT, t.region), [core, t]);
   return (
     <>
+      <UpcomingCard events={upcoming} detail={detail} team={t} loading={upcomingLoading} />
       <div className="card" style={{ marginBottom: 14 }}>
         <h3 style={{ marginBottom: 10 }}>{VALUE_LABEL} breakdown</h3>
         <div className="stack" style={{ gap: 8 }}>{VALUE_PARTS.map((p) => <PartBar key={p.key} label={p.label} weight={p.weight} v={t[p.key]} />)}</div>
@@ -160,6 +163,7 @@ export function TeamPage() {
   const t = core?.byCode.get(normCode(decodeURIComponent(code))) ?? null;
   const [tab, setTab] = useState<Tab>('overview');
   const detail = useResource(t ? () => loadTeamDetail(t.team) : null, [t?.team]);
+  const upcoming = useUpcomingEvents(t, detail.data, detail.loading);
   useTitle(t ? `${t.team} ${t.name} on ${SITE_NAME}` : `Team | ${SITE_NAME}`);
   useEffect(() => { if (t) pushRecent(t.team, RECENT_MAX); }, [t]);
   useEffect(() => setTab('overview'), [code]);
@@ -195,7 +199,7 @@ export function TeamPage() {
       </div>
       <Hero core={core} t={t} />
       {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} />}
-      {tab === 'overview' && <Overview core={core} t={t} detail={d} />}
+      {tab === 'overview' && <Overview core={core} t={t} detail={d} upcoming={upcoming.events} upcomingLoading={upcoming.loading} />}
       {tab === 'matches' && (detail.loading ? <Skeleton h={60} n={4} /> : <MatchHistory detail={d} team={t} />)}
       {tab === 'history' && d && <History detail={d} />}
       {tab === 'solo' && <SoloTab core={core} t={t} detail={d} />}

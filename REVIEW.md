@@ -50,3 +50,21 @@ Regions page (`regions.json` is published but unused), Movers, custom themes, sh
 ## 6. Verified
 
 31 unit tests (bracket shapes, similar teams, predictor, Elo K), 7 Python tests on real `publish_json` output, type-check clean, no console errors, JSON mode and CSV-fallback mode both load, both bracket shapes render, 2-division events, upcoming events, 99 KB gzipped JS.
+
+
+---
+
+# Round 3 changes
+
+| Request | What I did |
+| --- | --- |
+| Ratings headers cut off | Columns now widen to fit their label as it changes with the sort ("Team Rating rank" and so on), and headers wrap onto a second line if the screen is tight. Checked for clipping across every sort at 1360 and 1000 px |
+| "Scheduled" chip spilling out of the match bubble | Bubble's label column widened, chip shrunk. Checked on desktop and a 390 px phone |
+| Event standings | Rebuilt from the matches, as you described. **WP** = (2 x wins + ties) / matches, **SP** = average losing score in the team's matches, ordered by WP then SP, ranked within each division. Adds CCWM, OPR, DPR at the event and the team's total Elo gain or loss there (playoffs included). **AP is not shown** since it is not available. A note under the table says the standings are not official. Official `rankings` from the backend are no longer used |
+| Upcoming events and matches on a team page | New "Upcoming" card on the Overview: events the team is registered for (current or upcoming) and its scheduled matches, each with a Predict button. The Matches tab now splits "Upcoming matches" from "Played matches" |
+
+Things to know:
+- Qualification matches only drive WP and SP. Surrogate matches do not count for the surrogate team.
+- The Elo column in standings only appears once `add_elo_deltas.py` is installed.
+- A team with no match history yet has no profile page, so it cannot show upcoming events.
+- Standings math has 8 new unit tests (hand-calculated cases, tiebreaks, surrogates, divisions). Upcoming-events patch has a new Python test. Totals: 39 site tests, 8 Python tests.

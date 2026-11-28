@@ -76,6 +76,13 @@ export const COPY = {
   teamsSearchPlaceholder: 'Search by team number or name',
   poolWarningCompare: 'These teams are in different rating pools, so their ratings may not compare directly.',
 
+  standingsNote: 'These standings are not official. They are worked out from qualification matches because ranking points are not available. Teams are ordered by average win points (WP), then by average strength points (SP).',
+  wpTip: 'Average win points per qualification match: 2 for a win and 1 for a tie.',
+  spTip: 'Average strength points per qualification match: the losing alliance\u2019s score in each match the team played, averaged.',
+  eventStatTip: 'This team\u2019s value at this event only, worked out from the matches played here.',
+  eventEloTip: 'Total Elo points the team gained or lost across every match at this event, playoffs included.',
+  upcomingTitle: 'Upcoming',
+  upcomingNone: 'No upcoming events or scheduled matches found for this team.',
   eventsTitle: 'Events',
   eventsHeaderNote: 'Test events and events with no results are hidden by default.',
   printHint: 'Prints one row per team with a blank column for notes.',

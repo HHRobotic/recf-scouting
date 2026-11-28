@@ -118,9 +118,10 @@ a.teamlink:hover .code { color: var(--accent); text-decoration: underline; }
 .gt-row { display: grid; position: absolute; left: 0; right: 0; align-items: center; border-bottom: 1px solid var(--border); background: var(--surface); }
 .gt-row.click { cursor: pointer; } .gt-row:hover { background: var(--surface-2); }
 .gt-row.sel { background: var(--secondary-soft); }
-.gt-cell, .gt-h { padding: 0 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; }
+.gt-cell { padding: 0 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; }
+.gt-h { padding: 6px 8px; min-width: 0; display: flex; align-items: center; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
 .gt-cell.right, .gt-h.right { justify-content: flex-end; }
-.gt-h { height: 36px; background: var(--surface-2); }
+.gt-h { min-height: 38px; background: var(--surface-2); }
 .gt-h button:not(.info) { background: none; border: 0; padding: 0; font: inherit; color: inherit; display: inline-flex; gap: 4px; align-items: center; }
 .gt-h button:not(.info):hover { color: var(--text); }
 .gt-h .info { margin-left: 6px; }
@@ -225,8 +226,9 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 
 /* ---------- Events ---------- */
 .mcards { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
-.mcard { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: stretch; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 8px; }
-.mcard .mn { font-size: 12.5px; color: var(--text-muted); display: flex; flex-direction: column; justify-content: center; }
+.mcard { display: grid; grid-template-columns: 84px 1fr 1fr; gap: 8px; align-items: stretch; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 8px; }
+.mcard .mn { font-size: 12.5px; color: var(--text-muted); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; min-width: 0; }
+.mcard .mn .chip { height: 20px; padding: 0 7px; font-size: 11px; max-width: 100%; }
 .alliance { border: 1.5px solid transparent; border-left: 4px solid var(--side-red); border-radius: 8px; background: var(--surface-2); padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
 .alliance.blue { border-left-color: var(--side-blue); }
 .alliance.win { border-color: var(--accent); }

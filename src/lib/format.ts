@@ -15,6 +15,13 @@ export function timeAgo(iso: string | null, now = Date.now()): string {
   return `${d} days ago`;
 }
 
+/** A match time. Estimated times get a leading ~ so nobody mistakes them for the posted schedule. */
+export const fmtMatchTime = (iso: string | null, estimated: boolean, dateToo = true) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const t = dateToo ? d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `${estimated ? '~' : ''}${t}`;
+};
 export const fmtDateTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const dOpts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
 export function fmtRange(start: string | null, end: string | null): string {

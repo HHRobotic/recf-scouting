@@ -50,16 +50,18 @@ interface FBProps {
   showGrade: boolean;
   q: string; onQ: (v: string) => void;
   onReset: () => void;
+  /** The page draws its own Reset button (so it can sit in a fixed spot). */
+  hideReset?: boolean;
   children?: React.ReactNode;
 }
-export function FilterBar({ regions, region, onRegion, grade, onGrade, showGrade, q, onQ, onReset, children }: FBProps) {
+export function FilterBar({ regions, region, onRegion, grade, onGrade, showGrade, q, onQ, onReset, hideReset, children }: FBProps) {
   return (
     <div className="filters" role="search">
       <RegionSelect value={region} regions={regions} onChange={onRegion} />
       {showGrade && <Segmented label="Grade" value={grade} options={GRADE_OPTS} onChange={onGrade} />}
       <SearchInput value={q} onChange={onQ} />
       {children}
-      <button type="button" className="btn ghost" onClick={onReset}>Reset filters</button>
+      {!hideReset && <button type="button" className="btn ghost" onClick={onReset}>Reset filters</button>}
     </div>
   );
 }

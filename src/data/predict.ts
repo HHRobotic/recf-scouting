@@ -42,14 +42,18 @@ export interface EloChange { team: Team; side: 'red' | 'blue'; ifRedWins: number
 
 /**
  * Rating change each team would get, using the same formula as recf_elo.py (K by matches played, win credit by margin,
- * clamped). The margin comes from the score estimate when there is one, otherwise a typical 25%.
+ * clamped, and never negative for a win or positive for a loss). The margin comes from the score estimate when there is one, otherwise a typical 25%.
  */
 export function eloChanges(red: Team[], blue: Team[], est: { red: number; blue: number } | null): EloChange[] | null {
   const e = eloProb(red, blue);
   if (e == null) return null;
   const margin = est && est.red + est.blue > 0 ? Math.max(0.1, Math.abs(est.red - est.blue) / (est.red + est.blue)) : 0.25;
   const winCredit = 0.5 + 0.5 * (ELO_WIN_FLOOR + (1 - ELO_WIN_FLOOR) * margin);
-  const d = (t: Team, score: number, exp: number) => Math.max(-ELO_MAX_DELTA, Math.min(ELO_MAX_DELTA, kFactor(t.matches) * (score - exp)));
+  const d = (t: Team, score: number, exp: number) => {
+    const raw = Math.max(-ELO_MAX_DELTA, Math.min(ELO_MAX_DELTA, kFactor(t.matches) * (score - exp)));
+    // Same rule as recf_elo.py: a win never lowers a rating and a loss never raises one.
+    return score > 0.5 ? Math.max(0, raw) : score < 0.5 ? Math.min(0, raw) : raw;
+  };
   return [
     ...red.map((t) => ({ team: t, side: 'red' as const, ifRedWins: d(t, winCredit, e), ifBlueWins: d(t, 1 - winCredit, e) })),
     ...blue.map((t) => ({ team: t, side: 'blue' as const, ifRedWins: d(t, 1 - winCredit, 1 - e), ifBlueWins: d(t, winCredit, 1 - e) })),

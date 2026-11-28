@@ -97,3 +97,8 @@ export function Delta({ v, size = 'sm' }: { v: number | null | undefined; size?:
   const cls = r > 0 ? 'up' : r < 0 ? 'down' : 'flat';
   return <span className={`delta ${size} ${cls}`} title="Elo change">{r > 0 ? '+' : r < 0 ? '\u2212' : ''}{Math.abs(r).toFixed(1)}</span>;
 }
+
+/** An asterisk marking a surrogate team. The word appears only on hover and for screen readers. */
+export function Surrogate() {
+  return <span className="sur" role="img" aria-label="Surrogate team" title="Surrogate team">*</span>;
+}

@@ -89,6 +89,8 @@ export interface MatchSide {
 }
 export interface EventMatch {
   division: string | null;
+  /** True when the time is the backend's estimate (the match had no scheduled time). */
+  timeEstimated: boolean;
   id: string;
   name: string;
   round: number;
@@ -134,8 +136,8 @@ export interface TeamDetail {
     result: string; sitting: boolean; round: number | null; matchLabel: string | null;
     scored: boolean; field: string | null; instance: number; matchnum: number;
     /** Rating points this team gained or lost in the match, and its rating afterwards. Null when not published. */
-    eloDelta: number | null; eloAfter: number | null;
-    /** Rating change for every team in the match, by team code. */
+    eloDelta: number | null; eloAfter: number | null; eloBefore: number | null; timeEstimated: boolean;
+    /** Rating change for every team in the match, by team code. Filled in from the event file when available. */
     deltas: Record<string, number>;
   }[];
   history: { eventId: string; at: string | null; rating: number | null; adjRating: number | null; tsMu: number | null; tsSigma: number | null; tsRating: number | null; value: number | null; matches: number | null }[];

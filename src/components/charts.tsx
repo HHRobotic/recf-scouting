@@ -57,7 +57,22 @@ export function Scatter({ pts }: { pts: { team: string; x: number; y: number }[]
 
 export interface Series { key: string; label: string; color: string; pts: { x: number; y: number }[] }
 
-/** Line chart that measures its container, so text stays a readable size at any width. */
+/** Wrap a label into at most maxLines lines of maxChars. Only cut (with an ellipsis) when it truly cannot fit. */
+function wrapLabel(text: string, maxChars: number, maxLines: number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (!cur) cur = word;
+    else if ((cur + ' ' + word).length <= maxChars) cur += ' ' + word;
+    else { out.push(cur); cur = word; }
+  }
+  if (cur) out.push(cur);
+  const lines = out.flatMap((l) => (l.length > maxChars ? l.match(new RegExp(`.{1,${maxChars}}`, 'g')) ?? [l] : [l]));
+  if (lines.length > maxLines) { const keep = lines.slice(0, maxLines); keep[maxLines - 1] = keep[maxLines - 1].slice(0, Math.max(1, maxChars - 1)) + '\u2026'; return keep; }
+  return lines;
+}
+
+/** Line chart that measures its container, so text stays a readable size and labels use the space they have. */
 export function LineChart({ series, xLabels, yLabel }: { series: Series[]; xLabels: string[]; yLabel: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(W);
@@ -73,21 +88,35 @@ export function LineChart({ series, xLabels, yLabel }: { series: Series[]; xLabe
   const all = series.flatMap((s) => s.pts);
   if (!all.length) return null;
   const ys = all.map((p) => p.y), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
-  const n = Math.max(xLabels.length - 1, 1), H = 220, L = 44, B = 26;
-  const px = (i: number) => L + (i / n) * (w - L - 14), py = (v: number) => 10 + (1 - (v - lo) / span) * (H - B - 20);
-  // Show a label only where there is room, and never the same text twice in a row.
+  const n = Math.max(xLabels.length - 1, 1), L = 44, R = 14;
+  const px = (i: number) => L + (i / n) * (w - L - R);
+  // Show a label where there is room (about 90px each), never the same text twice in a row.
   const step = Math.max(1, Math.ceil(xLabels.length / Math.max(2, Math.floor((w - L) / 90))));
   let prev = '';
-  const shown = xLabels.map((l, i) => { const ok = i % step === 0 && l !== prev; if (ok) prev = l; return ok; });
+  const shown = xLabels.map((l, i) => { const ok = (i % step === 0 || i === xLabels.length - 1 && step === 1) && l !== prev; if (ok) prev = l; return ok; });
+  const count = shown.filter(Boolean).length;
+  // Each label may use the width between neighbours; the first and last sit against the edges and grow inward.
+  const slot = count > 1 ? (w - L - R) / (count - 1) : w - L - R;
+  const maxChars = Math.max(8, Math.floor(slot / 6.4));
+  const wrapped = xLabels.map((l, i) => (shown[i] ? wrapLabel(l, maxChars, 3) : []));
+  const lineCount = Math.max(1, ...wrapped.map((x) => x.length));
+  const B = 16 + lineCount * 13, H = 190 + lineCount * 13;
+  const py = (v: number) => 10 + (1 - (v - lo) / span) * (H - B - 20);
+  const anchor = (i: number) => (i === 0 ? 'start' : i === xLabels.length - 1 ? 'end' : 'middle');
   return (
     <div ref={box} style={{ width: '100%' }}>
       <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={yLabel} style={{ display: 'block', overflow: 'visible' }} className="chart-svg-fixed">
         {[0, 0.5, 1].map((f) => <g key={f}><line className="gridline" x1={L} x2={w - 8} y1={py(lo + f * span)} y2={py(lo + f * span)} /><text x={L - 6} y={py(lo + f * span) + 4} textAnchor="end">{Math.round(lo + f * span)}</text></g>)}
-        {xLabels.map((l, i) => shown[i] && <text key={i} x={px(i)} y={H - 6} textAnchor="middle">{l.length > 14 ? l.slice(0, 13) + '\u2026' : l}</text>)}
+        {wrapped.map((lines, i) => lines.length > 0 && (
+          <text key={i} x={i === 0 ? L : px(i)} y={H - B + 14} textAnchor={anchor(i)}>
+            {lines.map((ln, k) => <tspan key={k} x={i === 0 ? L : px(i)} dy={k === 0 ? 0 : 12}>{ln}</tspan>)}
+            <title>{xLabels[i]}</title>
+          </text>
+        ))}
         {series.map((s) => (
           <g key={s.key}>
             <polyline fill="none" stroke={s.color} strokeWidth="2" points={s.pts.map((p) => `${px(p.x)},${py(p.y)}`).join(' ')} />
-            {s.pts.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r={s.pts.length > 40 ? 2 : 3.2} fill={s.color}><title>{`${s.label}${s.label ? ': ' : ''}${Math.round(p.y * 10) / 10}`}</title></circle>)}
+            {s.pts.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r={s.pts.length > 40 ? 2 : 3.2} fill={s.color}><title>{`${xLabels[p.x] ?? ''}${xLabels[p.x] ? ', ' : ''}${s.label}${s.label ? ': ' : ''}${Math.round(p.y * 10) / 10}`}</title></circle>)}
           </g>
         ))}
       </svg>

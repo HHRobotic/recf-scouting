@@ -31,7 +31,7 @@ export const watchStore = createStore<string[]>('scout.watchlist', []);
 export const notesStore = createStore<Record<string, string>>('scout.notes', {});
 export const recentStore = createStore<string[]>('scout.recent', []);
 export interface Prefs { region: string; grade: string; preset: string; cols: string[] | null; compact: boolean }
-export const prefsStore = createStore<Prefs>('scout.prefs', { region: '', grade: '', preset: 'basic', cols: null, compact: false });
+export const prefsStore = createStore<Prefs>('scouting.prefs', { region: '', grade: '', preset: 'basic', cols: null, compact: true });
 
 export const toggleWatch = (code: string) =>
   watchStore.set((l) => (l.includes(code) ? l.filter((c) => c !== code) : [...l, code]));

@@ -74,19 +74,28 @@ describe('predictor extras', () => {
     expect(p.range.lo).toBeLessThanOrEqual(pr); expect(p.range.hi).toBeGreaterThanOrEqual(pr);
     expect(p.range.lo).toBeGreaterThanOrEqual(1); expect(p.range.hi).toBeLessThanOrEqual(99);
   });
-  it('Elo changes: winners gain, losers lose, and a favorite gains less for the same win', () => {
+  it('Elo changes: a win never lowers a rating, a loss never raises one, and a favorite gains less for the same win', () => {
     const est = scoreEstimate(a, b)!;
     const ch = eloChanges(a, b, est)!;
-    for (const c of ch) { const win = c.side === 'red' ? c.ifRedWins : c.ifBlueWins, lose = c.side === 'red' ? c.ifBlueWins : c.ifRedWins; expect(win).toBeGreaterThan(0); expect(lose).toBeLessThan(0); expect(Math.abs(win)).toBeLessThanOrEqual(32); }
+    for (const c of ch) { const win = c.side === 'red' ? c.ifRedWins : c.ifBlueWins, lose = c.side === 'red' ? c.ifBlueWins : c.ifRedWins; expect(win).toBeGreaterThanOrEqual(0); expect(lose).toBeLessThanOrEqual(0); expect(Math.abs(win)).toBeLessThanOrEqual(32); }
     const e = predict(a, b)!.eloOnly!;
     const favSide = e > 0.5 ? 'red' : 'blue';
     const fav = ch.find((c) => c.side === favSide)!, dog = ch.find((c) => c.side !== favSide && c.team.matches === fav.team.matches) ?? ch.find((c) => c.side !== favSide)!;
     const gain = (c: typeof fav) => (c.side === 'red' ? c.ifRedWins : c.ifBlueWins);
-    expect(gain(dog) / kFactor(dog.team.matches)).toBeGreaterThan(gain(fav) / kFactor(fav.team.matches));
+    expect(gain(dog) / kFactor(dog.team.matches)).toBeGreaterThanOrEqual(gain(fav) / kFactor(fav.team.matches));
   });
   it('score estimate needs OPR and DPR for everyone, and is non-negative', () => {
     const est = scoreEstimate(a, b)!; expect(est.red).toBeGreaterThan(0); expect(est.blue).toBeGreaterThan(0);
     const missing = { ...a[0], oprAvg: null } as typeof a[0];
     expect(scoreEstimate([missing, a[1]], b)).toBeNull();
+  });
+});
+
+describe('predictor sign rule', () => {
+  it('a narrow win by a heavy favorite is worth zero, never negative', () => {
+    const strong = { ...core.byCode.get('1412J')!, matches: 40 }, weak = { ...core.byCode.get('10278A')!, matches: 40, rating: 900 };
+    const ch = eloChanges([strong], [weak], { red: 51, blue: 50 })!;
+    const fav = ch.find((c) => c.side === 'red')!, dog = ch.find((c) => c.side === 'blue')!;
+    expect(fav.ifRedWins).toBeGreaterThanOrEqual(0); expect(dog.ifRedWins).toBeLessThanOrEqual(0);
   });
 });

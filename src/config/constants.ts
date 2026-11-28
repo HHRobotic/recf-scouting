@@ -21,9 +21,19 @@ export const DETAIL_PATH = 'v1';
 export const DATA_REPO = (import.meta.env.VITE_DATA_REPO as string | undefined) || 'HHRobotic/recf-scout-data';
 export const DATA_REPO_FILE = 'out/ratings.csv';
 
-export const STALE_AFTER_HOURS = 3;
-export const MANIFEST_POLL_MS = 300_000; // GitHub's API allows 60 unauthenticated calls per hour per visitor
+/** The data repo rebuilds every 10 minutes. GitHub can start scheduled runs late, so warn only after an hour. */
+export const DATA_UPDATE_MINUTES = 10;
+export const STALE_AFTER_MINUTES = 60;
+/**
+ * How often a visible page checks for newer data. meta.json is a tiny file, so 30 seconds is cheap. Hidden tabs do not poll,
+ * and every tab checks the moment it is shown again. The CSV-only fallback asks GitHub's API instead, which allows only 60
+ * unauthenticated calls an hour, so it checks every 2 minutes.
+ */
+export const POLL_MS = 30_000;
+export const POLL_CSV_MS = 120_000;
 
+/** A scheduled match that is still unplayed this many days after its time is hidden from a team's profile. */
+export const STALE_UNPLAYED_DAYS = 3;
 export const PROVISIONAL_MATCHES = 5;
 export const ALLIANCE_SIZE = 2; // 1 to 3
 export const COMPARE_MAX = 4;

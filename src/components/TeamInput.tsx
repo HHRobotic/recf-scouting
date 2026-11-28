@@ -5,7 +5,7 @@ import { useClickOutside } from '../lib/hooks';
 import { ValueBadge } from './team';
 
 /** Type a team number, get suggestions. No list of every team. */
-export function TeamInput({ core, value, onChange, label, placeholder = 'Team number, for example 1412J', info }: {
+export function TeamInput({ core, value, onChange, label, placeholder = 'Team number', info }: {
   core: Core; value: string; onChange: (v: string) => void; label: string; placeholder?: string;
   info?: (t: Team | null, typed: string) => React.ReactNode;
 }) {

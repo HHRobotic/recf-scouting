@@ -4,61 +4,59 @@ Static site (Vite, React, TypeScript) for RECF Achieve: ratings, solo standings,
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173, reads the live data from the data repo
-npm test           # 31 unit tests (ranks, adapters, predictor, similar teams, bracket shapes)
-npm run build      # type-checks, then writes dist/
+npm run dev                         # http://localhost:5173, reads live data from the data repo
+npm test                            # 57 unit tests, including parsing real backend output
+python tools/test_backend_contract.py   # checks the backend still writes every field the site reads
+npm run build                       # type-checks, then writes dist/
 ```
 
 ## Where the data comes from
 
 Everything is fetched **in the browser at runtime** from the data repo, never bundled:
-
 `https://raw.githubusercontent.com/HHRobotic/recf-scout-data/main/out`
 
-1. The site first reads `v1/meta.json`, then `v1/teams.json` and `v1/solo.json`. Those are written by `recf_elo.py` every hour. Event files (`v1/events.json`, `v1/events/<id>.json`) and team files (`v1/teams/<code>.json`) are read on demand.
-2. If the JSON is missing or half written, it falls back to `ratings.csv` and `solo_scores.csv` in the same folder. Events, match history, graphs and brackets then show a "not published yet" message instead of breaking.
-3. Requests are cache-busted (`?t=` and `?v=<generatedAt>`, `cache: no-store`), so visitors get new data within a minute of it being committed. **A data update never needs a website redeploy.**
-4. The footer shows "Updated X ago" from `meta.json`, turns amber after 3 hours (`STALE_AFTER_HOURS`), and notes when the backend reports an incomplete run. The site checks for a newer build every 5 minutes and offers a refresh button.
+1. It reads `v1/meta.json`, then `v1/teams.json` and `v1/solo.json`. Event files (`v1/events.json`, `v1/events/<id>.json`) and team files (`v1/teams/<code>.json`) load on demand.
+2. If the JSON is missing or half written it falls back to `ratings.csv` and `solo_scores.csv`. Events, match history, graphs and brackets then say "not published yet" instead of breaking.
+3. The data repo rebuilds **every 10 minutes**. A visible page checks `meta.json` every **30 seconds** (hidden tabs do not poll, and every tab checks the instant it is shown again), then swaps the new data in by itself with a brief "New data loaded" note. No click, no reload. Worst case, new data appears about 30 seconds after GitHub serves it.
+4. The footer shows "Updated X ago" from `meta.json` and turns amber after 60 minutes (`STALE_AFTER_MINUTES`). It needs `meta.json` to be rewritten each run, which your workflow does because it deletes the file before every run.
+5. A data update never needs a website redeploy.
 
 To read from somewhere else, set `VITE_CSV_BASE_URL` at build time (see `.env.example`).
 
 ## Deploying (GitHub to Cloudflare Pages)
 
-The repo is **HHRobotic/recf-scouting**. `.github/workflows/deploy.yml` tests, builds, and deploys with Wrangler direct upload, on every push to `main`, on pull requests (build and test only), manually, and **hourly at minute 37**. The hourly run skips the deploy when nothing is new (same data commit already deployed), which keeps you well inside Cloudflare's limits.
+Repo: **HHRobotic/recf-scouting**. `.github/workflows/deploy.yml` tests, builds and deploys with Wrangler on every push to `main`, on pull requests (build and test only), and when started by hand. It has **no schedule**, because the site reads its data live.
 
 One-time setup:
 
-1. Cloudflare dashboard: **Workers and Pages, Create, Pages, Upload assets**, name the project exactly `recf-scouting` (this gives `recf-scouting.pages.dev`). Upload any placeholder file to create it.
-2. Cloudflare: **My Profile, API Tokens, Create Token**, template "Edit Cloudflare Workers" or a custom token with **Account, Cloudflare Pages, Edit**. Copy your **Account ID** from the dashboard sidebar.
-3. GitHub repo **Settings, Secrets and variables, Actions, New repository secret**: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-4. Push to `main`, or run the workflow from the Actions tab. Do **not** also connect the repo through Cloudflare's Git integration, or every push will deploy twice.
-
-`public/_redirects` sends every route to `index.html` (single page app) and `public/_headers` sets caching.
+1. Cloudflare: **Workers and Pages, Create, Pages, Upload assets**. Name the project exactly `recf-scouting` and upload any placeholder file.
+2. Cloudflare: **My Profile, API Tokens, Create Token** with **Account, Cloudflare Pages, Edit**. Copy your **Account ID** from the dashboard.
+3. GitHub repo **Settings, Secrets and variables, Actions**: add secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+4. Push to `main`. Do **not** also connect the repo through Cloudflare's Git integration, or every push deploys twice.
 
 ## Where things live
 
 | File | What |
 | --- | --- |
-| `src/config/constants.ts` | Site name and URL, data URL, weights, tiers, predictor and Elo constants, thresholds |
+| `src/config/constants.ts` | Site name and URL, data URL, update and polling timings, weights, tiers, predictor and Elo constants |
 | `src/config/copy.ts` | **All** user-facing text |
-| `src/config/features.ts` | Feature flags |
-| `src/config/columns.tsx` | Ratings columns and presets |
-| `src/config/metrics.ts`, `nav.ts` | Metric names and tooltips; tabs |
+| `src/config/features.ts`, `nav.ts`, `columns.tsx`, `metrics.ts` | Feature flags, tabs, Ratings columns, metric names |
 | `src/styles/theme.css` | Theme tokens (the only place with hex colors) |
 | `src/data/adapters.ts` | The only file that knows raw field names |
-| `src/data/bracket.ts` | Playoff bracket builder (any alliance count) |
-| `data-repo-addon/` | Optional step for the **data** repo (Elo change per match), plus tests |
+| `src/data/standings.ts`, `bracket.ts`, `predict.ts`, `teamEvents.ts` | Event standings, playoff bracket, match predictor, per-team event lookups |
+| `tools/` | A copy of the backend, a generator that runs it on synthetic matches, and the contract test |
+| `tests/fixtures/backend/` | Real backend output (from synthetic matches) used by the unit tests |
 
 ## Recipes
 
-**Add a Ratings column.** Add one object to `RATINGS_COLS` in `config/columns.tsx` (`key`, `label`, `width`, `sort`, `cell`, `csv`, `presets`). Sorting, the Columns menu and CSV export pick it up.
+**Add a Ratings column.** Add one object to `RATINGS_COLS` in `config/columns.tsx`. Mark it `fixed: true` only if it is always narrow (grade, a count); every other column shares the width equally.
 
-**Add a metric.** Add to `METRICS` in `config/metrics.ts` and its tooltip to `copy.ts`. For a new backend field, add it to `Team` in `data/types.ts` and map it in `toTeam` in `data/adapters.ts`.
+**Add a metric.** `config/metrics.ts` and its tooltip in `copy.ts`. For a new backend field, add it to `types.ts` and `adapters.ts`.
 
-**Add a page.** Create `src/pages/MyPage.tsx`, add a `<Route>` in `App.tsx` and an entry in `config/nav.ts`.
+**Add a page.** Create the page, add a `<Route>` in `App.tsx` and an entry in `config/nav.ts`.
 
-**Change text or the name.** `config/copy.ts`; the name and URL are in `config/constants.ts` (also `index.html` and `public/social.svg` for the share card).
+**Change text or the name.** `config/copy.ts`; the name and URL are in `config/constants.ts` (also `index.html` and `public/social.svg`).
 
 **Turn off a feature.** Set its flag to `false` in `config/features.ts`.
 
-**Predictor.** Blend weight is `ENSEMBLE_ELO_WEIGHT`; range width is `RANGE_MARGIN`; Elo constants mirror `recf_elo.py` and must be updated if you change them there.
+**Test against new backend data.** `python tools/backend_fixture.py /tmp/out`, copy `/tmp/out` to `dist/data/`, build with `VITE_CSV_BASE_URL=/data`. Replace `tools/recf_elo.py` with your latest first. It is synthetic data: never deploy it.

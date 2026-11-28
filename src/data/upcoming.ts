@@ -1,13 +1,14 @@
 // Which current or upcoming events is this team registered for?
 // The data repo can supply the answer in the team's file (upcoming_events). If it does not, work it out by
 // opening the nearby upcoming event files, which list their registered teams. Capped so a profile never fires dozens of requests.
-import { useResource } from './DataContext';
+import { useData, useResource } from './DataContext';
 import { loadEvent, loadEvents } from './load';
 import type { Team, TeamDetail, UpcomingEvent } from './types';
 
 const MAX_EVENT_FILES = 12;
 
 export function useUpcomingEvents(team: Team | null, detail: TeamDetail | null, detailLoading: boolean) {
+  const version = useData().meta?.version;
   const provided = detail?.upcomingEvents ?? null;
   const loader = team && !detailLoading && provided == null
     ? async (): Promise<UpcomingEvent[]> => {
@@ -24,6 +25,6 @@ export function useUpcomingEvents(team: Team | null, detail: TeamDetail | null, 
         });
       }
     : null;
-  const found = useResource(loader, [team?.team, detailLoading, provided == null]);
+  const found = useResource(loader, [team?.team, detailLoading, provided == null, version]);
   return { events: provided ?? found.data ?? [], loading: provided == null && (detailLoading || found.loading) };
 }

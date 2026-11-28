@@ -15,6 +15,8 @@ import { useIsMobile, useTitle } from '../lib/hooks';
 import { notesStore, pushRecent } from '../lib/store';
 import { EloChart, MatchHistory, SimilarList, UpcomingCard } from '../components/TeamHistory';
 import { useUpcomingEvents } from '../data/upcoming';
+import { avgQualificationPercent, useTeamEventFiles } from '../data/teamEvents';
+import type { EventDetail } from '../data/types';
 import type { UpcomingEvent } from '../data/types';
 
 type Tab = 'overview' | 'matches' | 'history' | 'solo';
@@ -41,10 +43,12 @@ function Hero({ core, t }: { core: Core; t: Team }) {
   );
 }
 
-function RecordCard({ t }: { t: Team }) {
+function RecordCard({ t, files }: { t: Team; files: Map<string, EventDetail> | null }) {
+  const q = avgQualificationPercent(t, files);
   const cells: [string, string, string?][] = [
     ['W-L-T', record(t.wins, t.losses, t.ties)], ['Win%', pct(t.winPct), COPY.winTip], ['Events', String(t.events)], ['Matches', String(t.matches)],
     ['OPR', nf(t.oprAvg), COPY.oprTip], ['DPR (lower is better)', nf(t.dprAvg), COPY.dprTip], ['CCWM', nf(t.ccwmAvg), COPY.ccwmTip],
+    ['Avg qualification rank', q ? `Top ${q.percent}%` : dash, COPY.qualTip],
   ];
   return (
     <div className="card">
@@ -65,7 +69,7 @@ function Notes({ code }: { code: string }) {
   );
 }
 
-function Overview({ core, t, detail, upcoming, upcomingLoading }: { core: Core; t: Team; detail: TeamDetail | null; upcoming: UpcomingEvent[]; upcomingLoading: boolean }) {
+function Overview({ core, t, detail, upcoming, upcomingLoading, files }: { core: Core; t: Team; detail: TeamDetail | null; upcoming: UpcomingEvent[]; upcomingLoading: boolean; files: Map<string, EventDetail> | null }) {
   const mobile = useIsMobile();
   const peers = useMemo(() => peersOf(core, t), [core, t]);
   const chips = strengths(core, t);
@@ -81,7 +85,7 @@ function Overview({ core, t, detail, upcoming, upcomingLoading }: { core: Core; 
       </div>
       {chips.length > 0 && <div className="strengths" style={{ marginBottom: 14 }}>{chips.map((c) => <Tip key={c.label} text={`Top ${c.pct}% (${c.hint})`}><span className="chip on">{c.label}</span></Tip>)}</div>}
       <div className="two-col" style={{ marginBottom: 14 }}>
-        <RecordCard t={t} />
+        <RecordCard t={t} files={files} />
         <div className="card">
           <h3 style={{ marginBottom: 6 }}>Where they sit</h3>
           <p className="muted" style={{ fontSize: 12.5 }}>Compared with {nf(peers.length)} ranked teams in {t.region}{t.grade ? `, ${t.grade}` : ''}.</p>
@@ -157,13 +161,15 @@ function History({ detail }: { detail: TeamDetail }) {
 
 export function TeamPage() {
   const { code = '' } = useParams();
-  const { status, core, error, retry } = useData();
+  const { status, core, error, retry, meta } = useData();
+  const version = meta?.version ?? '';
   const loc = useLocation();
   const nav = useNavigate();
   const t = core?.byCode.get(normCode(decodeURIComponent(code))) ?? null;
   const [tab, setTab] = useState<Tab>('overview');
-  const detail = useResource(t ? () => loadTeamDetail(t.team) : null, [t?.team]);
+  const detail = useResource(t ? () => loadTeamDetail(t.team) : null, [t?.team, version]);
   const upcoming = useUpcomingEvents(t, detail.data, detail.loading);
+  const files = useTeamEventFiles(detail.data, version);
   useTitle(t ? `${t.team} ${t.name} on ${SITE_NAME}` : `Team | ${SITE_NAME}`);
   useEffect(() => { if (t) pushRecent(t.team, RECENT_MAX); }, [t]);
   useEffect(() => setTab('overview'), [code]);
@@ -199,8 +205,8 @@ export function TeamPage() {
       </div>
       <Hero core={core} t={t} />
       {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} />}
-      {tab === 'overview' && <Overview core={core} t={t} detail={d} upcoming={upcoming.events} upcomingLoading={upcoming.loading} />}
-      {tab === 'matches' && (detail.loading ? <Skeleton h={60} n={4} /> : <MatchHistory detail={d} team={t} />)}
+      {tab === 'overview' && <Overview core={core} t={t} detail={d} upcoming={upcoming.events} upcomingLoading={upcoming.loading} files={files.data} />}
+      {tab === 'matches' && (detail.loading && !d ? <Skeleton h={60} n={4} /> : <MatchHistory detail={d} team={t} files={files.data} />)}
       {tab === 'history' && d && <History detail={d} />}
       {tab === 'solo' && <SoloTab core={core} t={t} detail={d} />}
       {detail.error && <div className="muted" style={{ marginTop: 12 }}>Match history could not be loaded. <button className="btn sm" onClick={detail.retry}>Retry</button></div>}

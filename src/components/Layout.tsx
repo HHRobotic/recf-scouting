@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { SITE_WORD_A, SITE_WORD_B, STALE_AFTER_HOURS } from '../config/constants';
+import { SITE_WORD_A, SITE_WORD_B, STALE_AFTER_MINUTES } from '../config/constants';
 import { COPY } from '../config/copy';
 import { FEATURES } from '../config/features';
 import { NAV, type NavItem } from '../config/nav';
@@ -46,7 +46,7 @@ export function FreshnessBadge() {
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 30_000); return () => clearInterval(id); }, []);
   if (!meta?.generatedAt) return null; // never invent a time
-  const stale = meta.freshness === 'built' && Date.now() - Date.parse(meta.generatedAt) > STALE_AFTER_HOURS * 3_600_000;
+  const stale = meta.freshness === 'built' && Date.now() - Date.parse(meta.generatedAt) > STALE_AFTER_MINUTES * 60_000;
   return (
     <Tip prefer="top" text={(meta.degraded ? COPY.freshnessDegraded + ' ' : '') + (meta.freshness === 'built' ? COPY.freshnessHover(fmtDateTime(meta.generatedAt)) : COPY.freshnessChangedHover(fmtDateTime(meta.generatedAt)))}>
       <span className={`fresh ${stale || meta.degraded ? 'stale' : ''}`}><span className="dot" />{meta.freshness === 'built' ? COPY.freshnessUpdated(timeAgo(meta.generatedAt)) : COPY.freshnessChanged(timeAgo(meta.generatedAt))}</span>
@@ -56,7 +56,7 @@ export function FreshnessBadge() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const loc = useLocation();
-  const { newData, refresh } = useData();
+  const { justUpdated } = useData();
   const watch = watchStore.useValue();
   const [pal, setPal] = useState(false);
   const theme = themeStore.useValue();
@@ -96,7 +96,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="main">
-        {newData && <div className="notice" role="status">{COPY.freshnessNew.replace(', refresh', '')} <button className="btn sm primary" onClick={refresh}>Refresh</button></div>}
+        {justUpdated && <div className="toast" role="status">{COPY.freshnessApplied}</div>}
         {children}
       </main>
       <footer className="footer">

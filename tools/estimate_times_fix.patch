@@ -1,0 +1,20 @@
+--- recf_elo.py
++++ recf_elo.py
+@@ -407,6 +407,8 @@
+             "sur": sur}
+ 
+ 
++# Order matches are played in. The round CODES are not in playing order: the Round of 16 is 6, but it comes before the quarterfinals (3).
++PLAY_ORDER = {1: 0, 2: 1, 6: 2, 3: 3, 4: 4, 5: 5}
+ PLAYOFF_BREAK_MIN = 20      # assumed pause between the last qualification match and the first playoff match
+ 
+ 
+@@ -422,7 +424,7 @@
+         divs.setdefault(m.get("division"), []).append(m)
+     base = parse_iso(event_start) or datetime(2000, 1, 1)
+     for ms in divs.values():
+-        seq = sorted(ms, key=lambda m: (m.get("round") or 0, m.get("instance") or 0, m.get("matchnum") or 0,
++        seq = sorted(ms, key=lambda m: (PLAY_ORDER.get(m.get("round") or 0, 9), m.get("instance") or 0, m.get("matchnum") or 0,
+                                         m.get("id") or 0))
+         times = [parse_iso(m.get("scheduled")) for m in seq]
+         known = sorted(x for x in times if x)

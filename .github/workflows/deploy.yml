@@ -1,0 +1,78 @@
+name: Build and deploy to Cloudflare Pages
+
+# The site reads its data live from the data repo, so a data update never needs a redeploy.
+# This workflow only runs when the website's own code changes (or when you start it by hand).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+# One deploy at a time. A newer push never cancels a deploy that is already running.
+concurrency:
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DATA_REPO: HHRobotic/recf-scout-data
+  CF_PROJECT: recf-scouting
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          # Optional. Set a repository variable named CSV_BASE_URL to read data from somewhere else.
+          VITE_CSV_BASE_URL: ${{ vars.CSV_BASE_URL }}
+
+      - name: Check the data files are reachable
+        run: |
+          base="${{ vars.CSV_BASE_URL || format('https://raw.githubusercontent.com/{0}/main/out', env.DATA_REPO) }}"
+          code=$(curl -s -o /tmp/meta.json -w '%{http_code}' "$base/v1/meta.json?t=$(date +%s)")
+          if [ "$code" = "200" ]; then
+            echo "Data last built: $(jq -r .generatedAt /tmp/meta.json), method $(jq -r .methodVersion /tmp/meta.json)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::v1/meta.json returned HTTP $code from $base (the site will fall back to the CSV files)"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 3
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ env.CF_PROJECT }} --branch=main --commit-dirty=true

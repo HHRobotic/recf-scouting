@@ -9,7 +9,7 @@ import { TeamLink } from '../components/team';
 import { EmptyState, ErrorState, InfoTip, TableSkeleton, Tip } from '../components/ui';
 import { useData } from '../data/DataContext';
 import type { SoloRow } from '../data/types';
-import { nf } from '../lib/format';
+import { downloadCsv, nf } from '../lib/format';
 import { useTitle } from '../lib/hooks';
 import { useFilters } from '../lib/useFilters';
 import { gradeShort, naturalCompare } from '../data/derive';
@@ -98,6 +98,9 @@ export function Solo() {
       <button type="button" onClick={() => onSort(k)}>{SORTS[k].label}{sortKey === k && <span className="arrow" aria-hidden="true"> {sortDir === 'asc' ? '\u25B2' : '\u25BC'}</span>}</button>
     </th>
   );
+  const exportCsv = () => downloadCsv('recf-scouting-solo-standings.csv',
+    ['Row', 'Rank', 'Team', 'Name', 'Region', 'Grade', 'Combined', 'Coding', 'Driving', 'Best event', '2nd coding', '2nd driving', '2nd event', '3rd coding', '3rd driving', '3rd event'],
+    rows.map((r, i) => [i + 1, r.rank, r.team, r.name, r.eventRegion, r.grade ?? '', r.score, r.coding, r.driving, r.event ?? '', r.coding2 ?? '', r.driving2 ?? '', r.event2 ?? '', r.coding3 ?? '', r.driving3 ?? '', r.event3 ?? '']));
   const toggle = (c: string) => setOpen((s) => { const x = new Set(s); x.has(c) ? x.delete(c) : x.add(c); return x; });
 
   return (
@@ -110,10 +113,13 @@ export function Solo() {
         <FreshnessBadge />
       </div>
       <div className="stat-row">{stats.map(([l, v]) => <div className="stat" key={l}><div className="v">{v}</div><div className="l">{l}</div></div>)}</div>
-      <FilterBar regions={regions} region={f.region} onRegion={f.setRegion} grade={f.grade} onGrade={f.setGrade} showGrade={core.solo.some((s) => s.grade)} q={f.q} onQ={f.setQ} onReset={() => f.reset()} />
+      <FilterBar regions={regions} region={f.region} onRegion={f.setRegion} grade={f.grade} onGrade={f.setGrade} showGrade={core.solo.some((s) => s.grade)} q={f.q} onQ={f.setQ} onReset={() => f.reset()}>
+        <span className="spacer" />
+        <button type="button" className="btn" onClick={exportCsv}>Export CSV</button>
+      </FilterBar>
 
       {!rows.length ? <EmptyState action={<button className="btn primary" onClick={() => f.reset()}>Reset filters</button>}>{COPY.emptyTeams}</EmptyState> : (
-        <div className="tbl-wrap" style={{ maxHeight: 'calc(100vh - 230px)' }}>
+        <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr>
               <th className="r">#</th>
@@ -137,7 +143,7 @@ export function Solo() {
                       <td className="r num" style={{ fontWeight: 650, fontSize: 16 }}>{s.score}</td>
                       <td className="r num">{s.coding}</td><td className="r num">{s.driving}</td>
                       <td><div className="split" role="img" aria-label={`Coding ${s.coding}, driving ${s.driving}`} style={{ width: `${(s.score / max) * 100}%` }}><i className="c" style={{ width: `${(s.coding / s.score) * 100}%` }} /><i className="d" style={{ width: `${(s.driving / s.score) * 100}%` }} /></div></td>
-                      <td className="muted" style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.eventId && s.event && FEATURES.events ? <Link to={`/event/${s.eventId}`} className="teamlink" onClick={(e) => e.stopPropagation()}>{s.event}</Link> : s.event ?? '\u2014'}</td>
+                      <td className="muted">{s.eventId && s.event && FEATURES.events ? <Link to={`/event/${s.eventId}`} className="teamlink" onClick={(e) => e.stopPropagation()}>{s.event}</Link> : s.event ?? '\u2014'}</td>
                     </tr>
                     {isOpen && <tr className="expanded"><td /><td colSpan={9}><Breakdown s={s} /></td></tr>}
                   </Fragment>

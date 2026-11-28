@@ -5,7 +5,7 @@ import type { EventDetail, EventMatch } from './types';
 const T = (code: string, eloDelta: number | null = null, sitting = false) => ({ code, name: '', sitting, eloDelta, eloAfter: null });
 let id = 0;
 const M = (round: number, red: string[], rs: number, blue: string[], bs: number, o: { div?: string; elo?: number; sitting?: string[]; scored?: boolean } = {}): EventMatch => ({
-  division: o.div ?? '1', id: String(++id), name: '', round, instance: 1, matchnum: id, scheduled: null, field: null, scored: o.scored ?? true,
+  division: o.div ?? '1', timeEstimated: false, id: String(++id), name: '', round, instance: 1, matchnum: id, scheduled: null, field: null, scored: o.scored ?? true,
   red: { score: rs, teams: red.map((c) => T(c, o.elo ?? null, o.sitting?.includes(c))) }, blue: { score: bs, teams: blue.map((c) => T(c, o.elo != null ? -o.elo : null, o.sitting?.includes(c))) },
 });
 const ev = (matchList: EventMatch[]) => ({ matchList } as unknown as EventDetail);

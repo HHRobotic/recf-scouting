@@ -22,6 +22,11 @@ const grade = (v: unknown): Grade | null => {
   if (/^(ms|middle)/i.test(s)) return 'Middle School';
   return null;
 };
+/** The backend writes the estimated time without a zone. It is UTC, so say so, or the browser reads it as local time. */
+export const utc = (v: unknown): string | null => {
+  const s = str(v);
+  return s && !/(Z|[+-]\d\d:?\d\d)$/.test(s) ? `${s}Z` : s;
+};
 export const pick = (r: Raw, ...keys: string[]) => {
   for (const k of keys) if (r[k] !== undefined) return r[k];
   return undefined;
@@ -141,9 +146,10 @@ export function toEventDetail(r: Raw): EventDetail {
   const matchList: EventMatch[] = (r.matches ?? []).map((m: Raw) => ({
     division: m.division == null ? null : String(m.division),
     id: String(m.id), name: str(m.name) ?? '', round: num(m.round) ?? 2, instance: num(m.instance) ?? 1,
-    matchnum: num(m.matchnum) ?? 0, scheduled: str(m.scheduled), field: str(m.field), scored: m.scored !== false,
+    matchnum: num(m.matchnum) ?? 0, scheduled: utc(m.scheduled_est ?? m.scheduled), timeEstimated: m.time_estimated === true || (m.scheduled_est == null && m.scheduled == null),
+    field: str(m.field), scored: m.scored !== false,
     red: side(m.red), blue: side(m.blue),
-  }));
+  })).filter((m: EventMatch) => m.red.teams.length > 0 && m.blue.teams.length > 0); // placeholder matches with no teams are noise
   return {
     ...info,
     // A loaded detail file proves the event has results when it has matches.
@@ -175,11 +181,11 @@ export function toTeamDetail(r: Raw): TeamDetail {
       : null,
     events,
     matches: (r.matches ?? []).map((m: Raw) => ({
-      eventId: String(m.event_id), name: eventName.get(String(m.event_id)) ?? str(m.event_name) ?? '', scheduled: str(m.scheduled), color: str(m.color) ?? '',
+      eventId: String(m.event_id), name: eventName.get(String(m.event_id)) ?? str(m.event_name) ?? '', scheduled: utc(m.scheduled_est ?? m.scheduled), timeEstimated: m.time_estimated === true, color: str(m.color) ?? '',
       partners: m.partners ?? [], opponents: m.opponents ?? [], scoreFor: num(m.score_for), scoreAgainst: num(m.score_against),
       result: str(m.result) ?? '', sitting: bool(m.sitting), round: num(m.round), matchLabel: str(m.match_label) ?? str(m.name),
       scored: m.scored !== false, field: str(m.field), instance: num(m.instance) ?? 0, matchnum: num(m.matchnum) ?? 0,
-      eloDelta: num(m.elo_delta), eloAfter: num(m.elo_after),
+      eloDelta: num(m.elo_delta), eloAfter: num(m.elo_after), eloBefore: num(m.elo_before),
       deltas: Object.fromEntries(Object.entries(m.deltas ?? {}).map(([k, v]) => [k, num(v)]).filter(([, v]) => v != null)) as Record<string, number>,
     })),
     history: (r.history ?? []).map((h: Raw) => ({

@@ -52,6 +52,7 @@ let version = '';
 let markReady: () => void = () => {};
 const coreReady = new Promise<void>((resolve) => { markReady = resolve; });
 export const currentVersion = () => version;
+export const isJsonMode = () => jsonMode;
 
 export interface CoreData { teams: Team[]; solo: SoloRow[]; meta: Meta }
 

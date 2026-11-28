@@ -29,8 +29,8 @@ const days = (e: EventInfo) => {
 
 export function Events() {
   useTitle(`Events | ${SITE_NAME}`);
-  const { status, error, retry } = useData();
-  const res = useResource(loadEvents, []);
+  const { status, error, retry, meta } = useData();
+  const res = useResource(loadEvents, [meta?.version]);
   const { get, set } = useParams2();
   const nav = useNavigate();
   const q = get('q') ?? '', st = (get('status') ?? '') as '' | EventUiStatus, region = get('region') ?? '', showAll = get('all') === '1';
@@ -44,7 +44,7 @@ export function Events() {
     (!range || (e.start != null && e.start.slice(0, 10) <= range.end && (e.end ?? e.start).slice(0, 10) >= range.start)))), [all, showAll, st, region, q, range?.start, range?.end]); // eslint-disable-line
 
   if (status === 'error') return <ErrorState onRetry={retry} detail={error} />;
-  if (res.loading) return <TableSkeleton />;
+  if (res.loading && !res.data) return <TableSkeleton />;
   if (res.error) return <ErrorState onRetry={res.retry} />;
   if (!res.data) return <><div className="page-head"><h1>{COPY.eventsTitle}</h1></div><EmptyState>{COPY.emptyEvents}</EmptyState></>;
   const reset = () => set({ q: null, status: null, region: null, from: null, to: null, all: null });
@@ -61,7 +61,7 @@ export function Events() {
         <button className="btn ghost" onClick={reset}>Reset filters</button>
       </div>
       {!rows.length ? <EmptyState action={<button className="btn primary" onClick={reset}>Reset filters</button>}>{COPY.emptyEventsFiltered}</EmptyState> : (
-        <div className="tbl-wrap" style={{ maxHeight: 'calc(100vh - 240px)' }}><table className="tbl">
+        <div className="tbl-wrap"><table className="tbl">
           <thead><tr><th>Date</th><th>Event</th><th>Location</th><th>Region</th><th className="r">Teams</th><th className="r">Matches</th><th>Status</th></tr></thead>
           <tbody>{rows.map((e) => (
             <tr key={e.id} className="click" onClick={() => nav(`/event/${e.id}`)}>

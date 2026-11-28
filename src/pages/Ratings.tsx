@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PAGE_SIZE_CARDS, SITE_NAME, TABLE_ROW_PX, VALUE_LABEL } from '../config/constants';
+import { PAGE_SIZE_CARDS, SITE_NAME, VALUE_LABEL } from '../config/constants';
 import { COPY } from '../config/copy';
 import { FEATURES } from '../config/features';
 import { RATINGS_COLS, activeMetric, activeMetricLabel, colLabel, colsForPreset, compareRows, viewCols, type ColCtx } from '../config/columns';
@@ -87,11 +87,14 @@ export function Ratings() {
 
   const ctx: ColCtx = { core, rankMap: core.overall(metric), rankLabel: `${activeMetricLabel(sortKey)} rank`, selected, toggle };
   const cols = colsForPreset(prefs.preset, prefs.cols);
-  // A header must never be cut off: widen the column to fit its label (it changes with the sort, e.g. "Team Rating rank"),
-  // and the header also wraps onto a second line if the screen is tight.
-  const fitWidth = (c: typeof cols[number]) => Math.max(c.width, Math.ceil(colLabel(c, ctx).length * 7.4) + (c.tip ? 26 : 12) + (c.sort ? 18 : 0) + 16);
+  // Each column is at least as wide as its longest header word, so a header can wrap but never cut a word.
+  // Small columns (grade, win%, counts, rank) stop there; all the others share the remaining width equally.
+  const headWidth = (c: typeof cols[number]) => {
+    const longest = Math.max(...colLabel(c, ctx).split(/\s+/).map((w) => w.length));
+    return Math.max(c.width, Math.ceil(longest * 6.4) + 16);
+  };
   const gridCols: GridCol<Team>[] = cols.map((c) => ({
-    key: c.key, header: colLabel(c, ctx), width: fitWidth(c), align: c.align, sticky: c.sticky, sortable: !!c.sort,
+    key: c.key, header: colLabel(c, ctx), minWidth: headWidth(c), fixed: c.fixed, align: c.align, sticky: c.sticky, sortable: !!c.sort,
     tip: c.tip ? <InfoTip text={c.tip} label={`About ${colLabel(c, ctx)}`} /> : undefined,
     render: (t, i) => c.cell(t, i, ctx),
   }));
@@ -99,7 +102,6 @@ export function Ratings() {
     const def = RATINGS_COLS.find((c) => c.key === k)?.defaultDir ?? 'desc';
     f.set(k === sortKey ? { dir: sortDir === 'asc' ? 'desc' : 'asc', sort: k } : { sort: k, dir: def });
   };
-  const rowPx = prefs.compact ? TABLE_ROW_PX.compact : mobile ? TABLE_ROW_PX.mobile : TABLE_ROW_PX.desktop;
   const exportCsv = () => {
     const ex = RATINGS_COLS.filter((c) => c.csv && (c.key === 'name' || cols.some((x) => x.key === c.key)));
     downloadCsv('recf-scout-ratings.csv', ex.map((c) => c.csvLabel ?? colLabel(c, ctx)), rows.map((t, i) => ex.map((c) => c.csv!(t, i, ctx))));
@@ -113,42 +115,47 @@ export function Ratings() {
         <div><h1>{COPY.ratingsTitle}</h1><p>{COPY.ratingsIntro}</p></div>
         <div className="row wrap"><span className="muted">{nf(rows.length)} of {nf(core.teams.length)} teams</span><FreshnessBadge /></div>
       </div>
-      <FilterBar regions={core.regions} region={f.region} onRegion={f.setRegion} grade={f.grade} onGrade={f.setGrade} showGrade={core.hasGrades} q={f.q} onQ={f.setQ} onReset={resetAll}>
+      <FilterBar regions={core.regions} region={f.region} onRegion={f.setRegion} grade={f.grade} onGrade={f.setGrade} showGrade={core.hasGrades} q={f.q} onQ={f.setQ} onReset={resetAll} hideReset>
         <label className="check"><input type="checkbox" checked={hideProv} onChange={(e) => f.set({ hideProv: e.target.checked ? '1' : null })} /> Hide provisional teams</label>
-        <span className="spacer" />
-        {view === 'table' && <>
-        <select className="select" aria-label="Column preset" value={prefs.preset} onChange={(e) => prefsStore.set((p) => ({ ...p, preset: e.target.value, cols: null }))}>
-          <option value="basic">Basic</option><option value="advanced">Advanced</option><option value="all">All</option>{prefs.preset === 'custom' && <option value="custom">Custom</option>}
-        </select>
-        <div className="pop-wrap">
-          <button className="btn" aria-expanded={colMenu} onClick={() => setColMenu((o) => !o)}>Columns</button>
-          {colMenu && (
-            <div className="pop right" style={{ minWidth: 200 }}>
-              {viewCols.filter((c) => c.key !== 'n' && c.key !== 'team').map((c) => (
-                <label key={c.key} className="check" style={{ display: 'flex', padding: '4px 6px' }}>
-                  <input type="checkbox" checked={cols.some((x) => x.key === c.key)} onChange={(e) => {
-                    const cur = cols.map((x) => x.key);
-                    const next = e.target.checked ? [...cur, c.key] : cur.filter((k) => k !== c.key);
-                    prefsStore.set((p) => ({ ...p, preset: 'custom', cols: next }));
-                  }} /> {colLabel(c, ctx)}
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-        <label className="check"><input type="checkbox" checked={prefs.compact} onChange={(e) => prefsStore.set((p) => ({ ...p, compact: e.target.checked }))} /> Compact</label>
-        </>}
-        <div className="seg" role="group" aria-label="View">
-          <button aria-pressed={view === 'table'} onClick={() => f.set({ view: 'table' })}>Table</button>
-          <button aria-pressed={view === 'cards'} onClick={() => f.set({ view: 'cards' })}>Cards</button>
-        </div>
-        <button className="btn" onClick={exportCsv}>Export CSV</button>
       </FilterBar>
+      {/* The right-hand group never moves. The table-only controls on the left are hidden, not removed, in Cards view. */}
+      <div className="toolbar">
+        <div className={`tool-left ${view === 'table' ? '' : 'inactive'}`} aria-hidden={view !== 'table'}>
+          <select className="select" aria-label="Column preset" tabIndex={view === 'table' ? 0 : -1} value={prefs.preset} onChange={(e) => prefsStore.set((p) => ({ ...p, preset: e.target.value, cols: null }))}>
+            <option value="basic">Basic</option><option value="advanced">Advanced</option><option value="all">All</option>{prefs.preset === 'custom' && <option value="custom">Custom</option>}
+          </select>
+          <div className="pop-wrap">
+            <button className="btn" tabIndex={view === 'table' ? 0 : -1} aria-expanded={colMenu} onClick={() => setColMenu((o) => !o)}>Columns</button>
+            {colMenu && view === 'table' && (
+              <div className="pop" style={{ minWidth: 200 }}>
+                {viewCols.filter((c) => c.key !== 'n' && c.key !== 'team').map((c) => (
+                  <label key={c.key} className="check" style={{ display: 'flex', padding: '4px 6px' }}>
+                    <input type="checkbox" checked={cols.some((x) => x.key === c.key)} onChange={(e) => {
+                      const cur = cols.map((x) => x.key);
+                      const next = e.target.checked ? [...cur, c.key] : cur.filter((k) => k !== c.key);
+                      prefsStore.set((p) => ({ ...p, preset: 'custom', cols: next }));
+                    }} /> {colLabel(c, ctx)}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+          <label className="check"><input type="checkbox" tabIndex={view === 'table' ? 0 : -1} checked={prefs.compact} onChange={(e) => prefsStore.set((p) => ({ ...p, compact: e.target.checked }))} /> Compact rows</label>
+        </div>
+        <div className="tool-right">
+          <div className="seg" role="group" aria-label="View">
+            <button aria-pressed={view === 'table'} onClick={() => f.set({ view: 'table' })}>Table</button>
+            <button aria-pressed={view === 'cards'} onClick={() => f.set({ view: 'cards' })}>Cards</button>
+          </div>
+          <button className="btn" onClick={exportCsv}>Export CSV</button>
+          <button type="button" className="btn ghost" onClick={resetAll}>Reset filters</button>
+        </div>
+      </div>
 
       {!rows.length ? (
         <EmptyState action={<button className="btn primary" onClick={resetAll}>Reset filters</button>}>{COPY.emptyTeams}</EmptyState>
       ) : view === 'table' ? (
-        <DataGrid label={`${VALUE_LABEL} ratings`} cols={gridCols} rows={rows} rowKey={(t) => t.team} rowHeight={rowPx} sortKey={sortKey} sortDir={sortDir} onSort={onSort} selected={selected} onRowClick={open} />
+        <DataGrid label={`${VALUE_LABEL} ratings`} cols={gridCols} rows={rows} rowKey={(t) => t.team} density={prefs.compact ? 'compact' : 'comfy'} sortKey={sortKey} sortDir={sortDir} onSort={onSort} selected={selected} onRowClick={open} />
       ) : (
         <>
           <div className="row wrap" style={{ marginBottom: 8 }}>

@@ -15,7 +15,9 @@ export interface RatingsCol {
   key: string;
   label: string | ((c: ColCtx) => string);
   tip?: string;
+  /** Minimum width. Small columns (fixed) keep it; the rest share the leftover width equally. */
   width: number;
+  fixed?: boolean;
   align?: 'right';
   sticky?: boolean;
   /** Which metric this column ranks by when it is the active sort (drives the Rank column). */
@@ -35,7 +37,7 @@ const A: Preset[] = ['advanced', 'all'];
 
 export const RATINGS_COLS: RatingsCol[] = [
   {
-    key: 'n', label: '#', tip: COPY.runningTip, width: 80, sticky: true, presets: B,
+    key: 'n', label: '#', tip: COPY.runningTip, width: 74, fixed: true, sticky: true, presets: B,
     cell: (t, i, c) => (
       <span className="runcell">
         <input type="checkbox" className={`cb ${c.selected.has(t.team) ? 'on' : ''}`} aria-label={`Select ${t.team} to compare`} checked={c.selected.has(t.team)} onClick={(e) => e.stopPropagation()} onChange={() => c.toggle(t.team)} />
@@ -44,23 +46,23 @@ export const RATINGS_COLS: RatingsCol[] = [
     ),
     csv: (_t, i) => i + 1, csvLabel: 'Row',
   },
-  { key: 'rank', label: (c) => c.rankLabel, tip: COPY.rankTip, width: 124, sticky: true, align: 'right', presets: B, cell: (t, _i, c) => <span className="num">{c.rankMap.get(t.team.toUpperCase()) ?? dash}</span>, csv: (t, _i, c) => c.rankMap.get(t.team.toUpperCase()) ?? '' },
-  { key: 'team', label: 'Team', width: 210, sticky: true, defaultDir: 'asc', sort: (t) => t.team, presets: B, cell: (t) => <TeamCell t={t} star />, csv: (t) => `${t.team}`, csvLabel: 'Team' },
+  { key: 'rank', label: (c) => c.rankLabel, tip: COPY.rankTip, width: 74, fixed: true, sticky: true, align: 'right', presets: B, cell: (t, _i, c) => <span className="num">{c.rankMap.get(t.team.toUpperCase()) ?? dash}</span>, csv: (t, _i, c) => c.rankMap.get(t.team.toUpperCase()) ?? '' },
+  { key: 'team', label: 'Team', width: 124, sticky: true, defaultDir: 'asc', sort: (t) => t.team, presets: B, cell: (t) => <TeamCell t={t} star />, csv: (t) => `${t.team}`, csvLabel: 'Team' },
   { key: 'name', label: 'Name', width: 0, presets: [], cell: () => null, csv: (t) => t.name }, // export only (width 0 is filtered out of the view)
-  { key: 'region', label: 'Region', width: 150, defaultDir: 'asc', sort: (t) => t.region, presets: B, cell: (t) => <span className="muted">{t.region}</span>, csv: (t) => t.region },
-  { key: 'grade', label: 'Grade', width: 66, defaultDir: 'asc', sort: (t) => t.grade, presets: B, cell: (t) => <GradeChip grade={t.grade} />, csv: (t) => t.grade ?? '' },
-  { key: 'value', label: VALUE_LABEL, tip: COPY.valueTip, width: 150, align: 'right', metric: 'value', sort: (t) => t.value, presets: B, cell: (t) => <ValueBadge value={t.value} />, csv: (t) => t.value ?? '' },
-  { key: 'ts', label: 'TrueSkill', tip: COPY.tsTip, width: 112, align: 'right', metric: 'ts', sort: (t) => t.tsRating, presets: B, cell: (t) => <span className="num">{nf(t.tsRating, 1)}</span>, csv: (t) => t.tsRating ?? '' },
-  { key: 'elo', label: 'Elo', tip: COPY.eloTip, width: 86, align: 'right', metric: 'elo', sort: (t) => t.adjRating, presets: B, cell: (t) => <span className="num muted">{nf(t.adjRating)}</span>, csv: (t) => t.adjRating ?? '' },
-  { key: 'record', label: 'W-L-T', width: 90, align: 'right', sort: (t) => (t.matches ? t.wins : null), presets: B, cell: (t) => <span className="rec">{record(t.wins, t.losses, t.ties)}</span>, csv: (t) => record(t.wins, t.losses, t.ties) },
-  { key: 'winPct', label: 'Win%', tip: COPY.winTip, width: 82, align: 'right', sort: (t) => t.winPct, presets: B, cell: (t) => <span className="num">{pct(t.winPct)}</span>, csv: (t) => (t.winPct == null ? '' : Math.round(t.winPct * 100)) },
-  { key: 'events', label: 'Events', width: 80, align: 'right', sort: (t) => t.events, presets: B, cell: (t) => <span className="num">{t.events}</span>, csv: (t) => t.events },
-  { key: 'matches', label: 'Matches', width: 92, align: 'right', sort: (t) => t.matches, presets: B, cell: (t) => <span className="num">{t.matches}</span>, csv: (t) => t.matches },
-  { key: 'opr', label: 'OPR', tip: COPY.oprTip, width: 76, align: 'right', metric: 'opr', sort: (t) => t.oprAvg, presets: A, cell: (t) => <span className="num">{nf(t.oprAvg)}</span>, csv: (t) => t.oprAvg ?? '' },
-  { key: 'dpr', label: 'DPR', tip: COPY.dprTip, width: 76, align: 'right', metric: 'dpr', defaultDir: 'asc', sort: (t) => t.dprAvg, presets: A, cell: (t) => <span className="num">{nf(t.dprAvg)}</span>, csv: (t) => t.dprAvg ?? '' },
-  { key: 'ccwm', label: 'CCWM', tip: COPY.ccwmTip, width: 88, align: 'right', metric: 'ccwm', sort: (t) => t.ccwmAvg, presets: A, cell: (t) => <span className="num">{nf(t.ccwmAvg)}</span>, csv: (t) => t.ccwmAvg ?? '' },
-  { key: 'solo', label: 'Solo combined', width: 150, align: 'right', sort: (t) => t.score, presets: A, cell: (t) => <span className="num">{t.score != null ? `${t.score} (${t.coding}/${t.driving})` : dash}</span>, csv: (t) => t.score ?? '' },
-  { key: 'rawElo', label: 'Raw Elo', width: 96, align: 'right', sort: (t) => t.rating, presets: A, cell: (t) => <span className="num muted">{nf(t.rating)}</span>, csv: (t) => t.rating ?? '' },
+  { key: 'region', label: 'Region', width: 96, defaultDir: 'asc', sort: (t) => t.region, presets: B, cell: (t) => <span className="muted">{t.region}</span>, csv: (t) => t.region },
+  { key: 'grade', label: 'Grade', width: 56, fixed: true, defaultDir: 'asc', sort: (t) => t.grade, presets: B, cell: (t) => <GradeChip grade={t.grade} />, csv: (t) => t.grade ?? '' },
+  { key: 'value', label: VALUE_LABEL, tip: COPY.valueTip, width: 96, align: 'right', metric: 'value', sort: (t) => t.value, presets: B, cell: (t) => <ValueBadge value={t.value} />, csv: (t) => t.value ?? '' },
+  { key: 'ts', label: 'TrueSkill', tip: COPY.tsTip, width: 72, align: 'right', metric: 'ts', sort: (t) => t.tsRating, presets: B, cell: (t) => <span className="num">{nf(t.tsRating, 1)}</span>, csv: (t) => t.tsRating ?? '' },
+  { key: 'elo', label: 'Elo', tip: COPY.eloTip, width: 66, align: 'right', metric: 'elo', sort: (t) => t.adjRating, presets: B, cell: (t) => <span className="num muted">{nf(t.adjRating)}</span>, csv: (t) => t.adjRating ?? '' },
+  { key: 'record', label: 'W-L-T', width: 80, align: 'right', sort: (t) => (t.matches ? t.wins : null), presets: B, cell: (t) => <span className="rec">{record(t.wins, t.losses, t.ties)}</span>, csv: (t) => record(t.wins, t.losses, t.ties) },
+  { key: 'winPct', label: 'Win%', tip: COPY.winTip, width: 56, fixed: true, align: 'right', sort: (t) => t.winPct, presets: B, cell: (t) => <span className="num">{pct(t.winPct)}</span>, csv: (t) => (t.winPct == null ? '' : Math.round(t.winPct * 100)) },
+  { key: 'events', label: 'Events', width: 60, fixed: true, align: 'right', sort: (t) => t.events, presets: B, cell: (t) => <span className="num">{t.events}</span>, csv: (t) => t.events },
+  { key: 'matches', label: 'Matches', width: 64, fixed: true, align: 'right', sort: (t) => t.matches, presets: B, cell: (t) => <span className="num">{t.matches}</span>, csv: (t) => t.matches },
+  { key: 'opr', label: 'OPR', tip: COPY.oprTip, width: 66, align: 'right', metric: 'opr', sort: (t) => t.oprAvg, presets: A, cell: (t) => <span className="num">{nf(t.oprAvg)}</span>, csv: (t) => t.oprAvg ?? '' },
+  { key: 'dpr', label: 'DPR', tip: COPY.dprTip, width: 66, align: 'right', metric: 'dpr', defaultDir: 'asc', sort: (t) => t.dprAvg, presets: A, cell: (t) => <span className="num">{nf(t.dprAvg)}</span>, csv: (t) => t.dprAvg ?? '' },
+  { key: 'ccwm', label: 'CCWM', tip: COPY.ccwmTip, width: 70, align: 'right', metric: 'ccwm', sort: (t) => t.ccwmAvg, presets: A, cell: (t) => <span className="num">{nf(t.ccwmAvg)}</span>, csv: (t) => t.ccwmAvg ?? '' },
+  { key: 'solo', label: 'Solo combined', width: 84, align: 'right', sort: (t) => t.score, presets: A, cell: (t) => (t.score != null ? <span className="num">{t.score}<span className="muted" style={{ display: 'block', fontSize: 11.5 }}>{t.coding} coding, {t.driving} driving</span></span> : <span className="num">{dash}</span>), csv: (t) => t.score ?? '' },
+  { key: 'rawElo', label: 'Raw Elo', width: 76, align: 'right', sort: (t) => t.rating, presets: A, cell: (t) => <span className="num muted">{nf(t.rating)}</span>, csv: (t) => t.rating ?? '' },
 ];
 
 export const viewCols = RATINGS_COLS.filter((c) => c.width > 0);

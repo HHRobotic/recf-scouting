@@ -8,10 +8,18 @@ export const BRACKET_ROUNDS = [6, 3, 4, 5] as const;
 export const ROUND_TITLE: Record<number, string> = { 6: 'Round of 16', 3: 'Quarterfinals', 4: 'Semifinals', 5: 'Finals' };
 export const ROUND_TAG: Record<number, string> = { 6: 'R16', 3: 'QF', 4: 'SF', 5: 'Final' };
 
-export interface BAlliance { teams: string[]; side: 'red' | 'blue'; wins: number; points: number[] }
+export interface BAlliance { teams: string[]; side: 'red' | 'blue'; wins: number; points: number[]; /** Teams that played as a surrogate in some match, shown with an asterisk. */ surrogates: string[] }
 export interface BSeries {
   id: string; round: number; instance: number; label: string;
-  a: BAlliance; b: BAlliance; games: number; played: boolean; winner: 'a' | 'b' | null;
+  a: BAlliance; b: BAlliance;
+  /** Number of matches played for this slot of the bracket (finals and replays can have several). */
+  games: number;
+  /** Every match of this series, in order, so a click can show them all. */
+  matches: EventMatch[];
+  ties: number;
+  /** Set when three ties in a row gave the win to the red alliance of the third tie. */
+  autoRed: { alliance: 'a' | 'b'; match: string } | null;
+  played: boolean; winner: 'a' | 'b' | null;
 }
 export interface BSlot { kind: 'series'; series: BSeries } 
 export interface BNode {
@@ -35,22 +43,30 @@ export function buildSeries(matches: EventMatch[]): BSeries[] {
   for (const [k, ms] of by) {
     ms.sort((x, y) => x.matchnum - y.matchnum);
     const first = ms[0];
-    const a: BAlliance = { teams: codes(first.red), side: 'red', wins: 0, points: [] };
-    const b: BAlliance = { teams: codes(first.blue), side: 'blue', wins: 0, points: [] };
-    let played = false;
+    const a: BAlliance = { teams: codes(first.red), side: 'red', wins: 0, points: [], surrogates: [] };
+    const b: BAlliance = { teams: codes(first.blue), side: 'blue', wins: 0, points: [], surrogates: [] };
+    let played = false, ties = 0, tieRun = 0;
+    let autoRed: BSeries['autoRed'] = null;
     for (const m of ms) {
       // Sides can swap between games of a series, so match each side to an alliance by team overlap.
       const redIsA = overlap(codes(m.red), a.teams) >= overlap(codes(m.red), b.teams);
       const [sa, sb] = redIsA ? [m.red, m.blue] : [m.blue, m.red];
+      for (const [al, side] of [[a, sa], [b, sb]] as const) for (const t of side.teams) if (t.sitting && !al.surrogates.includes(t.code)) al.surrogates.push(t.code);
       if (sa.score == null || sb.score == null || !m.scored) continue;
       played = true;
       a.points.push(sa.score); b.points.push(sb.score);
-      if (sa.score > sb.score) a.wins++; else if (sb.score > sa.score) b.wins++;
+      if (sa.score > sb.score) { a.wins++; tieRun = 0; }
+      else if (sb.score > sa.score) { b.wins++; tieRun = 0; }
+      else {
+        ties++; tieRun++;
+        // Three ties in a row: the win goes to the red alliance (of the third tie) automatically.
+        if (tieRun >= 3 && !autoRed) autoRed = { alliance: redIsA ? 'a' : 'b', match: m.name };
+      }
     }
     const total = (x: number[]) => x.reduce((p, q) => p + q, 0);
-    const winner = !played ? null : a.wins !== b.wins ? (a.wins > b.wins ? 'a' : 'b') : total(a.points) !== total(b.points) ? (total(a.points) > total(b.points) ? 'a' : 'b') : null;
+    const winner = !played ? null : autoRed ? autoRed.alliance : a.wins !== b.wins ? (a.wins > b.wins ? 'a' : 'b') : total(a.points) !== total(b.points) ? (total(a.points) > total(b.points) ? 'a' : 'b') : null;
     const round = first.round, instance = first.instance;
-    out.push({ id: k, round, instance, label: round === 5 ? 'Final' : `${ROUND_TAG[round]} ${instance}`, a, b, games: ms.length, played, winner });
+    out.push({ id: k, round, instance, label: round === 5 ? 'Final' : `${ROUND_TAG[round]} ${instance}`, a, b, games: ms.length, matches: ms, ties, autoRed, played, winner });
   }
   return out.sort((x, y) => BRACKET_ROUNDS.indexOf(x.round as 6) - BRACKET_ROUNDS.indexOf(y.round as 6) || x.instance - y.instance);
 }

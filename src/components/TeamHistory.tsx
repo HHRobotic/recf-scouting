@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { FEATURES } from '../config/features';
 import { COPY } from '../config/copy';
 import type { SimilarTeam } from '../data/derive';
-import type { Team, TeamDetail } from '../data/types';
+import type { Team, TeamDetail, UpcomingEvent } from '../data/types';
+import { fmtRange } from '../lib/format';
 import { fmtDateTime, nf } from '../lib/format';
 import { LineChart } from './charts';
 import { Delta, TeamCell, TeamLink, ValueBadge } from './team';
@@ -60,7 +61,9 @@ export function MatchHistory({ detail, team }: { detail: TeamDetail | null; team
   }
   const rounds = [...new Set(detail.matches.map((m) => m.round).filter((r): r is number => r != null))];
   const shown = list.filter((m) => (!ev || m.eventId === ev) && (!round || String(m.round) === round));
-  const played = shown.filter((m) => m.scored);
+  const playedAll = shown.filter((m) => m.scored);
+  const upcoming = shown.filter((m) => !m.scored).sort(byTime);
+  const played = playedAll;
   const w = shown.filter((m) => resultOf(m) === 'Win').length, l = shown.filter((m) => resultOf(m) === 'Loss').length, t = shown.filter((m) => resultOf(m) === 'Tie').length;
   const net = shown.some((m) => m.eloDelta != null) ? shown.reduce((a, m) => a + (m.eloDelta ?? 0), 0) : null;
   return (
@@ -68,30 +71,59 @@ export function MatchHistory({ detail, team }: { detail: TeamDetail | null; team
       <div className="filters">
         <select className="select" aria-label="Filter by event" value={ev} onChange={(e) => setEv(e.target.value)}><option value="">All events</option>{detail.events.map((e) => <option key={e.eventId} value={e.eventId}>{e.name}</option>)}</select>
         {rounds.length > 0 && <select className="select" aria-label="Filter by round" value={round} onChange={(e) => setRound(e.target.value)}><option value="">All rounds</option>{rounds.map((r) => <option key={r} value={r}>{ROUND_NAME[r] ?? `Round ${r}`}</option>)}</select>}
-        <span className="muted">{played.length} played, {w}-{l}-{t}{shown.length > played.length ? `, ${shown.length - played.length} scheduled` : ''}</span>
+        <span className="muted">{playedAll.length} played, {w}-{l}-{t}{upcoming.length ? `, ${upcoming.length} scheduled` : ''}</span>
         {net != null && <span className="muted">Net Elo <Delta v={net} /></span>}
       </div>
-      <div className="mlist">
-        {shown.map((m, i) => {
-          const res = resultOf(m);
-          const d = m.deltas ?? {};
-          return (
-            <div className="mrow" key={`${m.eventId}-${m.matchLabel}-${i}`}>
-              <div className="mrow-info">
-                <b>{m.matchLabel ?? ROUND_NAME[m.round ?? 0] ?? 'Match'}</b>
-                <span className="muted">{FEATURES.events ? <Link to={`/event/${m.eventId}`} className="teamlink">{m.name}</Link> : m.name}</span>
-                <span className="muted" style={{ fontSize: 12 }}>{fmtDateTime(m.scheduled)}</span>
-              </div>
-              <div className="mrow-teams">
-                <Alliance label={m.color === 'blue' ? 'Blue alliance' : 'Red alliance'} codes={m.partners} deltas={d} self={team.team} />
-                <Alliance label="Opponents" codes={m.opponents} deltas={d} />
-              </div>
-              <div className="mrow-score"><span className={`chip ${!m.scored ? 'warn' : res === 'Win' ? 'ok' : res === 'Loss' ? '' : 'on'}`}>{m.scored ? res : 'Scheduled'}{m.sitting ? ' (surrogate)' : ''}</span>{m.scored ? <span className="num">{nf(m.scoreFor)} to {nf(m.scoreAgainst)}</span> : m.field && <span className="muted">{m.field}</span>}</div>
-              <div className="mrow-delta"><Delta v={m.eloDelta ?? d[team.team]} size="lg" />{(m.eloDelta ?? d[team.team]) != null && <span className="muted" style={{ fontSize: 11.5 }}>Elo{m.eloAfter != null ? `, now ${nf(m.eloAfter)}` : ''}</span>}</div>
-            </div>
-          );
-        })}
+      {upcoming.length > 0 && <><h3>Upcoming matches</h3><div className="mlist">{upcoming.map((m, i) => <MatchRow key={`u${m.eventId}-${m.matchLabel}-${i}`} m={m} team={team} />)}</div></>}
+      {played.length > 0 && <>{upcoming.length > 0 && <h3>Played matches</h3>}<div className="mlist">{played.map((m, i) => <MatchRow key={`p${m.eventId}-${m.matchLabel}-${i}`} m={m} team={team} />)}</div></>}
+    </div>
+  );
+}
+
+function MatchRow({ m, team }: { m: Match; team: Team }) {
+  const res = resultOf(m);
+  const d = m.deltas ?? {};
+  const mine = [team.team, ...m.partners];
+  return (
+    <div className="mrow">
+      <div className="mrow-info">
+        <b>{m.matchLabel ?? ROUND_NAME[m.round ?? 0] ?? 'Match'}</b>
+        <span className="muted">{FEATURES.events ? <Link to={`/event/${m.eventId}`} className="teamlink">{m.name}</Link> : m.name}</span>
+        <span className="muted" style={{ fontSize: 12 }}>{fmtDateTime(m.scheduled)}</span>
       </div>
+      <div className="mrow-teams">
+        <Alliance label={m.color === 'blue' ? 'Blue alliance' : 'Red alliance'} codes={m.partners} deltas={d} self={team.team} />
+        <Alliance label="Opponents" codes={m.opponents} deltas={d} />
+      </div>
+      <div className="mrow-score">
+        <span className={`chip ${!m.scored ? 'warn' : res === 'Win' ? 'ok' : res === 'Loss' ? '' : 'on'}`}>{m.scored ? res : 'Scheduled'}{m.sitting ? ' (surrogate)' : ''}</span>
+        {m.scored ? <span className="num">{nf(m.scoreFor)} to {nf(m.scoreAgainst)}</span>
+          : <>{m.field && <span className="muted">{m.field}</span>}{FEATURES.predictor && <Link className="btn sm" to={`/predict?red=${(m.color === 'blue' ? m.opponents : mine).join(',')}&blue=${(m.color === 'blue' ? mine : m.opponents).join(',')}`}>Predict</Link>}</>}
+      </div>
+      <div className="mrow-delta"><Delta v={m.eloDelta ?? d[team.team]} size="lg" />{(m.eloDelta ?? d[team.team]) != null && <span className="muted" style={{ fontSize: 11.5 }}>Elo{m.eloAfter != null ? `, now ${nf(m.eloAfter)}` : ''}</span>}</div>
+    </div>
+  );
+}
+
+/** Upcoming events and scheduled matches for the Overview tab. Renders nothing when there are none. */
+export function UpcomingCard({ events, detail, team, loading }: { events: UpcomingEvent[]; detail: TeamDetail | null; team: Team; loading: boolean }) {
+  const matches = (detail?.matches ?? []).filter((m) => !m.scored).sort(byTime).slice(0, 6);
+  if (!events.length && !matches.length) return loading ? null : null;
+  return (
+    <div className="card" style={{ marginBottom: 14 }}>
+      <h3 style={{ marginBottom: 8 }}>{COPY.upcomingTitle}</h3>
+      {events.length > 0 && (
+        <div className="stack" style={{ gap: 6, marginBottom: matches.length ? 12 : 0 }}>
+          {events.map((e) => (
+            <div key={e.eventId} className="row wrap">
+              <span className={`chip ${e.live ? 'ok' : 'on'}`}>{e.live ? 'Current' : 'Upcoming'}</span>
+              {FEATURES.events ? <Link to={`/event/${e.eventId}`} className="teamlink"><b>{e.name}</b></Link> : <b>{e.name}</b>}
+              <span className="muted">{[fmtRange(e.start, e.end), [e.city, e.region].filter(Boolean).join(', ')].filter(Boolean).join(' \u00B7 ')}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {matches.length > 0 && <div className="mlist">{matches.map((m, i) => <MatchRow key={`${m.eventId}-${m.matchLabel}-${i}`} m={m} team={team} />)}</div>}
     </div>
   );
 }

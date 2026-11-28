@@ -170,6 +170,9 @@ export function toTeamDetail(r: Raw): TeamDetail {
   // Match rows carry the match name ("Q12"), not the event name, so look the event up.
   const eventName = new Map<string, string>(events.map((e: { eventId: string; name: string }) => [e.eventId, e.name]));
   return {
+    upcomingEvents: Array.isArray(r.upcoming_events)
+      ? r.upcoming_events.map((e: Raw) => ({ eventId: String(e.event_id), name: str(e.name) ?? '', start: str(e.start), end: str(e.end), city: str(e.city), region: str(e.region), live: bool(e.live) }))
+      : null,
     events,
     matches: (r.matches ?? []).map((m: Raw) => ({
       eventId: String(m.event_id), name: eventName.get(String(m.event_id)) ?? str(m.event_name) ?? '', scheduled: str(m.scheduled), color: str(m.color) ?? '',

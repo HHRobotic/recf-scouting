@@ -117,7 +117,11 @@ export interface EventDetail extends EventInfo {
   teamStats: { team: string; matches: number; ccwm: number | null; opr: number | null; dpr: number | null }[];
 }
 
+export interface UpcomingEvent { eventId: string; name: string; start: string | null; end: string | null; city: string | null; region: string | null; live: boolean }
+
 export interface TeamDetail {
+  /** Current and upcoming events this team is registered for. Null when the data repo does not provide the list. */
+  upcomingEvents: UpcomingEvent[] | null;
   events: {
     eventId: string; name: string; start: string | null; region: string | null;
     matches: number; wins: number; losses: number; ties: number;

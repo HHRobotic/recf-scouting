@@ -14,6 +14,11 @@ import { useData } from '../data/DataContext';
 import type { Team } from '../data/types';
 import { downloadCsv, nf, pct, record } from '../lib/format';
 import { useIsMobile, useTitle } from '../lib/hooks';
+import { textWidth, useFontsReady } from '../lib/measure';
+
+const ICON_PX = 20; // the (i) icon and its gap, always attached to the last word
+const ARROW_PX = 14; // the sort arrow and its gap, kept free after a header's last word
+const HEADER_PAD_PX = 16 + 10; // cell padding plus a safety margin for font hinting and zoom
 import { prefsStore } from '../lib/store';
 import { useFilters } from '../lib/useFilters';
 import { FreshnessBadge } from '../components/Layout';
@@ -53,6 +58,7 @@ export function Ratings() {
   const { status, core, error, retry } = useData();
   const nav = useNavigate();
   const mobile = useIsMobile();
+  useFontsReady(); // measure header text again once the real font has loaded
   const prefs = prefsStore.useValue();
   const regionSet = useMemo(() => new Set(core?.regions.map((r) => r.name) ?? []), [core]);
   const f = useFilters(regionSet);
@@ -61,7 +67,7 @@ export function Ratings() {
   const [shown, setShown] = useState(PAGE_SIZE_CARDS);
   const [colMenu, setColMenu] = useState(false);
 
-  const view = f.get('view') ?? (mobile ? 'cards' : 'table');
+  const view = mobile ? 'cards' : (f.get('view') ?? 'table'); // phones always get cards: a wide table is hard to read there
   const sortKey = f.get('sort') ?? 'ts';
   const sortDir = (f.get('dir') as 'asc' | 'desc' | null) ?? (RATINGS_COLS.find((c) => c.key === sortKey)?.defaultDir ?? 'desc');
   const hideProv = f.get('hideProv') === '1';
@@ -87,11 +93,14 @@ export function Ratings() {
 
   const ctx: ColCtx = { core, rankMap: core.overall(metric), rankLabel: `${activeMetricLabel(sortKey)} rank`, selected, toggle };
   const cols = colsForPreset(prefs.preset, prefs.cols);
-  // Each column is at least as wide as its longest header word, so a header can wrap but never cut a word.
-  // Small columns (grade, win%, counts, rank) stop there; all the others share the remaining width equally.
+  // A header word must never be cut off, so each column is at least as wide as its longest word as the browser really draws it
+  // (measured, not estimated), plus room for the sort arrow after the last word and a safety margin. A header may wrap
+  // between words or drop its info icon to a second line, but a word is never squeezed.
   const headWidth = (c: typeof cols[number]) => {
-    const longest = Math.max(...colLabel(c, ctx).split(/\s+/).map((w) => w.length));
-    return Math.max(c.width, Math.ceil(longest * 6.4) + 16);
+    const words = colLabel(c, ctx).split(/\s+/).filter(Boolean);
+    const longest = Math.max(...words.map((w) => textWidth(w)));
+    const lastWithArrow = textWidth(words[words.length - 1] ?? '') + (c.sort ? ARROW_PX : 0) + (c.tip ? ICON_PX : 0);
+    return Math.max(c.width, Math.ceil(Math.max(longest, lastWithArrow)) + HEADER_PAD_PX);
   };
   const gridCols: GridCol<Team>[] = cols.map((c) => ({
     key: c.key, header: colLabel(c, ctx), minWidth: headWidth(c), fixed: c.fixed, align: c.align, sticky: c.sticky, sortable: !!c.sort,
@@ -118,15 +127,16 @@ export function Ratings() {
       <FilterBar regions={core.regions} region={f.region} onRegion={f.setRegion} grade={f.grade} onGrade={f.setGrade} showGrade={core.hasGrades} q={f.q} onQ={f.setQ} onReset={resetAll} hideReset>
         <label className="check"><input type="checkbox" checked={hideProv} onChange={(e) => f.set({ hideProv: e.target.checked ? '1' : null })} /> Hide provisional teams</label>
       </FilterBar>
-      {/* The right-hand group never moves. The table-only controls on the left are hidden, not removed, in Cards view. */}
+      {/* The right-hand group never moves, and the left slot holds the column controls (table) or the sort controls (cards). */}
       <div className="toolbar">
-        <div className={`tool-left ${view === 'table' ? '' : 'inactive'}`} aria-hidden={view !== 'table'}>
-          <select className="select" aria-label="Column preset" tabIndex={view === 'table' ? 0 : -1} value={prefs.preset} onChange={(e) => prefsStore.set((p) => ({ ...p, preset: e.target.value, cols: null }))}>
+        {view === 'table' ? (
+        <div className="tool-left">
+          <select className="select" aria-label="Column preset" value={prefs.preset} onChange={(e) => prefsStore.set((p) => ({ ...p, preset: e.target.value, cols: null }))}>
             <option value="basic">Basic</option><option value="advanced">Advanced</option><option value="all">All</option>{prefs.preset === 'custom' && <option value="custom">Custom</option>}
           </select>
           <div className="pop-wrap">
-            <button className="btn" tabIndex={view === 'table' ? 0 : -1} aria-expanded={colMenu} onClick={() => setColMenu((o) => !o)}>Columns</button>
-            {colMenu && view === 'table' && (
+            <button className="btn" aria-expanded={colMenu} onClick={() => setColMenu((o) => !o)}>Columns</button>
+            {colMenu && (
               <div className="pop" style={{ minWidth: 200 }}>
                 {viewCols.filter((c) => c.key !== 'n' && c.key !== 'team').map((c) => (
                   <label key={c.key} className="check" style={{ display: 'flex', padding: '4px 6px' }}>
@@ -140,13 +150,22 @@ export function Ratings() {
               </div>
             )}
           </div>
-          <label className="check"><input type="checkbox" tabIndex={view === 'table' ? 0 : -1} checked={prefs.compact} onChange={(e) => prefsStore.set((p) => ({ ...p, compact: e.target.checked }))} /> Compact rows</label>
+          <label className="check"><input type="checkbox" checked={prefs.compact} onChange={(e) => prefsStore.set((p) => ({ ...p, compact: e.target.checked }))} /> Compact rows</label>
         </div>
+        ) : (
+        <div className="tool-left">
+          <label className="muted" htmlFor="sortsel">Sort by</label>
+          <select id="sortsel" className="select" value={sortKey} onChange={(e) => f.set({ sort: e.target.value, dir: RATINGS_COLS.find((c) => c.key === e.target.value)?.defaultDir ?? 'desc' })}>
+            {viewCols.filter((c) => c.sort).map((c) => <option key={c.key} value={c.key}>{colLabel(c, ctx)}</option>)}
+          </select>
+          <button className="btn" onClick={() => f.set({ dir: sortDir === 'asc' ? 'desc' : 'asc' })} aria-label="Reverse sort order">{sortDir === 'asc' ? 'Ascending' : 'Descending'}</button>
+        </div>
+        )}
         <div className="tool-right">
-          <div className="seg" role="group" aria-label="View">
+          {!mobile && <div className="seg" role="group" aria-label="View">
             <button aria-pressed={view === 'table'} onClick={() => f.set({ view: 'table' })}>Table</button>
             <button aria-pressed={view === 'cards'} onClick={() => f.set({ view: 'cards' })}>Cards</button>
-          </div>
+          </div>}
           <button className="btn" onClick={exportCsv}>Export CSV</button>
           <button type="button" className="btn ghost" onClick={resetAll}>Reset filters</button>
         </div>
@@ -158,13 +177,6 @@ export function Ratings() {
         <DataGrid label={`${VALUE_LABEL} ratings`} cols={gridCols} rows={rows} rowKey={(t) => t.team} density={prefs.compact ? 'compact' : 'comfy'} sortKey={sortKey} sortDir={sortDir} onSort={onSort} selected={selected} onRowClick={open} />
       ) : (
         <>
-          <div className="row wrap" style={{ marginBottom: 8 }}>
-            <label className="muted" htmlFor="sortsel">Sort by</label>
-            <select id="sortsel" className="select" value={sortKey} onChange={(e) => f.set({ sort: e.target.value, dir: RATINGS_COLS.find((c) => c.key === e.target.value)?.defaultDir ?? 'desc' })}>
-              {viewCols.filter((c) => c.sort).map((c) => <option key={c.key} value={c.key}>{colLabel(c, ctx)}</option>)}
-            </select>
-            <button className="btn sm" onClick={() => f.set({ dir: sortDir === 'asc' ? 'desc' : 'asc' })} aria-label="Reverse sort order">{sortDir === 'asc' ? 'Ascending' : 'Descending'}</button>
-          </div>
           <div className="tcards">{rows.slice(0, shown).map((t) => <TeamCard key={t.team} t={t} ctx={ctx} />)}</div>
           {shown < rows.length && <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}><button className="btn" onClick={() => setShown((s) => s + PAGE_SIZE_CARDS * 2)}>Show more ({nf(rows.length - shown)} left)</button></div>}
         </>

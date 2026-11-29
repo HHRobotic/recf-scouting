@@ -9,7 +9,7 @@ import { normCode } from '../data/derive';
 import { useData } from '../data/DataContext';
 import type { Team } from '../data/types';
 import { downloadCsv, nf, pct, record } from '../lib/format';
-import { useParams2, useTitle } from '../lib/hooks';
+import { useIsMobile, useParams2, useTitle } from '../lib/hooks';
 import { notesStore, watchStore } from '../lib/store';
 
 export function Watchlist() {
@@ -17,6 +17,7 @@ export function Watchlist() {
   const { status, core, error, retry } = useData();
   const { get } = useParams2();
   const nav = useNavigate();
+  const mobile = useIsMobile();
   const mine = watchStore.useValue();
   const notes = notesStore.useValue();
   const shared = get('teams');
@@ -36,7 +37,15 @@ export function Watchlist() {
           {!shared && teams.length > 0 && <button className="btn ghost" onClick={() => confirm('Remove every team from your watchlist?') && watchStore.set([])}>Clear all</button>}
         </div></div>
       {shared && <p className="muted" style={{ marginBottom: 10 }}>{COPY.watchlistShared}</p>}
-      {!teams.length ? <EmptyState>{COPY.watchlistEmpty}</EmptyState> : (
+      {!teams.length ? <EmptyState>{COPY.watchlistEmpty}</EmptyState> : mobile ? (
+        <div className="tcards">{teams.map((t) => (
+          <div key={t.team} className="tcard">
+            <div className="tcard-top"><div style={{ flex: 1, minWidth: 0 }}><TeamCell t={t} star /></div><GradeChip grade={t.grade} /><ValueBadge value={t.value} /></div>
+            <div className="muted" style={{ marginTop: 4 }}>{t.region}</div>
+            <div className="tcard-stats"><span>TrueSkill <b>{nf(t.tsRating, 1)}</b></span><span>Elo <b>{nf(t.adjRating)}</b></span><span>{record(t.wins, t.losses, t.ties)} <b>{pct(t.winPct)}</b></span></div>
+            {notes[t.team] && <p style={{ marginTop: 8, whiteSpace: 'pre-wrap', fontSize: 13 }}>{notes[t.team]}</p>}
+          </div>))}</div>
+      ) : (
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th /><th>Team</th><th>Region</th><th className="r">{VALUE_LABEL}</th><th className="r">TrueSkill</th><th className="r">Elo</th><th className="r">W-L-T</th><th className="r">Win%</th><th style={{ minWidth: 200 }}>Note</th></tr></thead><tbody>
           {teams.map((t) => (
             <tr key={t.team}><td><StarButton code={t.team} /></td><td><TeamCell t={t} /></td><td className="muted">{t.region} <GradeChip grade={t.grade} /></td>

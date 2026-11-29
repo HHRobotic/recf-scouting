@@ -75,7 +75,7 @@ export function Predict() {
         {pred?.elo && (
           <div style={{ marginTop: 18 }}>
             <h3>Elo change <InfoTip text={COPY.predictElo} label="About the Elo change" /></h3>
-            <div className="tbl-wrap" style={{ maxWidth: 520, marginTop: 6 }}><table className="tbl"><thead><tr><th>Team</th><th className="r">If Red wins</th><th className="r">If Blue wins</th></tr></thead><tbody>
+            <div className="tbl-wrap" style={{ maxWidth: 520, marginTop: 6 }}><table className="tbl small"><thead><tr><th>Team</th><th className="r">If Red wins</th><th className="r">If Blue wins</th></tr></thead><tbody>
               {pred.elo.map((c) => <tr key={c.team.team}><td><b className="mono">{c.team.team}</b> <span className="muted">{c.side === 'red' ? 'Red' : 'Blue'}</span></td><td className="r"><Delta v={c.ifRedWins} /></td><td className="r"><Delta v={c.ifBlueWins} /></td></tr>)}
             </tbody></table></div>
           </div>
@@ -83,7 +83,7 @@ export function Predict() {
         <div style={{ marginTop: 18 }}>
           <h3>How this is estimated</h3>
           <p className="muted" style={{ margin: '4px 0 10px', maxWidth: '75ch' }}>{COPY.predictMethod}{ENSEMBLE_ELO_WEIGHT !== 0.5 ? ` Elo counts for ${Math.round(ENSEMBLE_ELO_WEIGHT * 100)}%.` : ''}</p>
-          <div className="tbl-wrap" style={{ maxWidth: 520 }}><table className="tbl"><thead><tr><th /><th className="r">Red</th><th className="r">Blue</th></tr></thead><tbody>{rows.map(([l, a, b]) => <tr key={l}><td>{l}</td><td className="r num">{a}</td><td className="r num">{b}</td></tr>)}</tbody></table></div>
+          <div className="tbl-wrap" style={{ maxWidth: 520 }}><table className="tbl small"><thead><tr><th /><th className="r">Red</th><th className="r">Blue</th></tr></thead><tbody>{rows.map(([l, a, b]) => <tr key={l}><td>{l}</td><td className="r num">{a}</td><td className="r num">{b}</td></tr>)}</tbody></table></div>
         </div>
       </div>
     </>

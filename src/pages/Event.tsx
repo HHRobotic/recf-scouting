@@ -11,7 +11,7 @@ import { useData, useResource } from '../data/DataContext';
 import { loadEvent } from '../data/load';
 import type { EventDetail, EventMatch } from '../data/types';
 import { fmtMatchTime, fmtRange, nf, record } from '../lib/format';
-import { useTitle } from '../lib/hooks';
+import { useIsMobile, useTitle } from '../lib/hooks';
 import { watchStore } from '../lib/store';
 import { statusChip } from './Events';
 import { computeStandings } from '../data/standings';
@@ -50,6 +50,7 @@ export function EventPage() {
   const [tq, setTq] = useState('');
   const [teamSort, setTeamSort] = useState<{ key: string; dir: 'asc' | 'desc' }>({ key: 'team', dir: 'asc' });
   const watch = watchStore.useValue();
+  const mobile = useIsMobile();
   const d = res.data;
   useTitle(d ? `${d.name} | ${SITE_NAME}` : `Event | ${SITE_NAME}`);
   useEffect(() => { setTab(null); setDivision(''); setRound(''); }, [id]);
@@ -94,7 +95,6 @@ export function EventPage() {
       <option value="">All divisions</option>{d.divisions.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
     </select>
   );
-  const byValue = [...teamCodes].sort((a, b) => (T(b)?.value ?? -1) - (T(a)?.value ?? -1)); // print sheet: strongest first
   const sortGet: Record<string, (c: string) => number | string | null> = {
     team: (c) => c, region: (c) => reg.get(c)?.region ?? T(c)?.region ?? null, value: (c) => T(c)?.value ?? null, ts: (c) => T(c)?.tsRating ?? null, elo: (c) => T(c)?.adjRating ?? null,
     opr: (c) => statMap.get(c)?.opr ?? null, dpr: (c) => statMap.get(c)?.dpr ?? null, ccwm: (c) => statMap.get(c)?.ccwm ?? null,
@@ -125,6 +125,14 @@ export function EventPage() {
       {active === 'standings' && (
         <>
           {divisionSelect && <div className="filters">{divisionSelect}</div>}
+          {mobile ? (
+            <><div className="tcards">{shownStandings.map((r) => { const t = T(r.team), x = statMap.get(r.team); return (
+              <div key={`${r.division}-${r.team}`} className="tcard" style={watch.includes(r.team) ? { boxShadow: 'inset 3px 0 0 var(--secondary)' } : undefined}>
+                <div className="tcard-top"><span className="muted num" style={{ width: 26 }}>{r.rank}</span><div style={{ flex: 1, minWidth: 0 }}>{t ? <TeamCell t={t} /> : <TeamLink code={r.team}>{r.team}</TeamLink>}</div><ValueBadge value={t?.value ?? null} /></div>
+                <div className="tcard-stats"><span>W-L-T <b>{record(r.w, r.l, r.t)}</b></span><span>WP <b>{r.wp.toFixed(2)}</b></span><span>SP <b>{r.sp.toFixed(1)}</b></span>{showElo && <span>Elo <Delta v={r.elo} /></span>}</div>
+                <details><summary>CCWM, OPR, DPR</summary><div className="kv"><span>CCWM</span><span>{nf(x?.ccwm, 1)}</span><span>OPR</span><span>{nf(x?.opr, 1)}</span><span>DPR</span><span>{nf(x?.dpr, 1)}</span><span>TrueSkill</span><span>{nf(t?.tsRating, 1)}</span></div></details>
+              </div>); })}</div><p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{COPY.standingsNote}</p></>
+          ) : (
           <div className="tbl-wrap"><table className="tbl"><thead><tr>
             <th className="r">Rank</th>{multiDiv && !division && <th>Division</th>}<th>Team</th><th className="r">W-L-T</th>
             <th className="r">WP <InfoTip text={COPY.wpTip} label="About WP" /></th><th className="r">SP <InfoTip text={COPY.spTip} label="About SP" /></th>
@@ -142,6 +150,7 @@ export function EventPage() {
                 {showElo && <td className="r"><Delta v={r.elo} /></td>}
                 <td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td></tr>); })}
           </tbody></table><p className="muted" style={{ fontSize: 12.5, padding: 10 }}>{COPY.standingsNote}</p></div>
+          )}
         </>
       )}
 
@@ -157,7 +166,24 @@ export function EventPage() {
 
       {active === 'playoffs' && <Bracket matches={d.matchList.filter((m) => !division || m.division === division)} />}
 
-      {active === 'teams' && (teamCodes.length ? <div className="tbl-wrap"><table className="tbl"><thead><tr>
+      {active === 'teams' && (teamCodes.length && mobile ? (
+        <>
+          <div className="filters">
+            <label className="muted" htmlFor="tsort">Sort by</label>
+            <select id="tsort" className="select" value={teamSort.key} onChange={(e) => setTeamSort({ key: e.target.value, dir: e.target.value === 'team' || e.target.value === 'region' || e.target.value === 'dpr' ? 'asc' : 'desc' })}>
+              {[['team', 'Team number'], ['region', 'Region'], ['value', VALUE_LABEL], ['ts', 'TrueSkill'], ['elo', 'Elo'], ['opr', 'OPR'], ['dpr', 'DPR'], ['ccwm', 'CCWM']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            <button className="btn" onClick={() => setTeamSort((p) => ({ ...p, dir: p.dir === 'asc' ? 'desc' : 'asc' }))}>{teamSort.dir === 'asc' ? 'Ascending' : 'Descending'}</button>
+          </div>
+          <div className="tcards">{teamsSorted.map((c) => { const t = T(c), r = reg.get(c), x = statMap.get(c); return (
+            <div key={c} className="tcard">
+              <div className="tcard-top"><div style={{ flex: 1, minWidth: 0 }}>{t ? <TeamCell t={t} star /> : <span className="teamcell"><span className="code">{c}</span><span className="nm">{r?.name}</span></span>}</div>{(r?.grade ?? t?.grade) && <span className="gchip">{gradeShort(r?.grade ?? t?.grade ?? null)}</span>}<ValueBadge value={t?.value ?? null} /></div>
+              <div className="muted" style={{ marginTop: 4 }}>{r?.region ?? t?.region ?? '\u2014'}</div>
+              <div className="tcard-stats"><span>TrueSkill <b>{nf(t?.tsRating, 1)}</b></span><span>Elo <b>{nf(t?.adjRating)}</b></span></div>
+              <details><summary>At this event</summary><div className="kv"><span>OPR</span><span>{nf(x?.opr)}</span><span>DPR</span><span>{nf(x?.dpr)}</span><span>CCWM</span><span>{nf(x?.ccwm)}</span></div></details>
+            </div>); })}</div>
+        </>
+      ) : teamCodes.length ? <div className="tbl-wrap"><table className="tbl"><thead><tr>
         <SortTh k="team" label="Team" first="asc" right={false} /><SortTh k="region" label="Region" first="asc" right={false} />
         <SortTh k="value" label={VALUE_LABEL} /><SortTh k="ts" label="TrueSkill" /><SortTh k="elo" label="Elo" />
         <SortTh k="opr" label="OPR" /><SortTh k="dpr" label="DPR" first="asc" /><SortTh k="ccwm" label="CCWM" />
@@ -177,7 +203,7 @@ export function EventPage() {
       <div className="print-only">
         <h2>{d.name}</h2><p>{fmtRange(d.start, d.end)}</p>
         <table><thead><tr><th>Team</th><th>Name</th><th>{VALUE_LABEL}</th><th>TrueSkill</th><th>OPR</th><th>DPR</th><th>Solo</th><th>Notes</th></tr></thead><tbody>
-          {byValue.map((c) => { const t = T(c); return <tr key={c}><td>{c}</td><td>{t?.name ?? reg.get(c)?.name}</td><td>{t?.value ?? ''}</td><td>{nf(t?.tsRating, 1)}</td><td>{nf(t?.oprAvg)}</td><td>{nf(t?.dprAvg)}</td><td>{t?.score ?? ''}</td><td className="notes">&nbsp;</td></tr>; })}
+          {teamCodes.map((c) => { const t = T(c); return <tr key={c}><td>{c}</td><td>{t?.name ?? reg.get(c)?.name}</td><td>{t?.value ?? ''}</td><td>{nf(t?.tsRating, 1)}</td><td>{nf(t?.oprAvg)}</td><td>{nf(t?.dprAvg)}</td><td>{t?.score ?? ''}</td><td className="notes">&nbsp;</td></tr>; })}
         </tbody></table><p style={{ fontSize: '9pt' }}>{COPY.disclaimer}</p>
       </div>
     </>

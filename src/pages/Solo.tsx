@@ -10,7 +10,7 @@ import { EmptyState, ErrorState, InfoTip, TableSkeleton, Tip } from '../componen
 import { useData } from '../data/DataContext';
 import type { SoloRow } from '../data/types';
 import { downloadCsv, nf } from '../lib/format';
-import { useTitle } from '../lib/hooks';
+import { useIsMobile, useTitle } from '../lib/hooks';
 import { useFilters } from '../lib/useFilters';
 import { gradeShort, naturalCompare } from '../data/derive';
 import { FreshnessBadge } from '../components/Layout';
@@ -52,6 +52,26 @@ function Breakdown({ s }: { s: SoloRow }) {
   );
 }
 
+function SoloCard({ s, index, tied, max }: { s: SoloRow; index: number; tied: boolean; max: number }) {
+  return (
+    <div className="tcard">
+      <div className="tcard-top">
+        <span className="muted num" style={{ width: 34 }} title="Official rank">{s.rank}{tied && <span title={COPY.soloTieTip}> T</span>}</span>
+        <div style={{ flex: 1, minWidth: 0 }}><TeamLink code={s.team} className="teamlink"><span className="teamcell"><span className="code">{s.team}</span><span className="nm">{s.name}</span></span></TeamLink></div>
+        {s.grade && <span className="gchip">{gradeShort(s.grade)}</span>}
+        <b className="num" style={{ fontSize: 24 }}>{s.score}</b>
+      </div>
+      <div className="split" role="img" aria-label={`Coding ${s.coding}, driving ${s.driving}`} style={{ width: `${(s.score / max) * 100}%`, marginTop: 8 }}><i className="c" style={{ width: `${(s.coding / s.score) * 100}%` }} /><i className="d" style={{ width: `${(s.driving / s.score) * 100}%` }} /></div>
+      <div className="tcard-stats"><span>Coding <b>{s.coding}</b></span><span>Driving <b>{s.driving}</b></span><span className="muted">#{index + 1} in this list</span></div>
+      <details>
+        <summary>Best, 2nd and 3rd results</summary>
+        <div className="kv"><span>Region</span><span>{s.eventRegion || '\u2014'}</span><span>Best event</span><span>{s.event ?? '\u2014'}</span></div>
+        <Breakdown s={s} />
+      </details>
+    </div>
+  );
+}
+
 export function Solo() {
   useTitle(`Solo Standings | ${SITE_NAME}`);
   const { status, core, error, retry } = useData();
@@ -62,6 +82,9 @@ export function Solo() {
   }, [core]);
   const f = useFilters(useMemo(() => new Set(regions.map((r) => r.name)), [regions]));
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const mobile = useIsMobile();
+  const [shown, setShown] = useState(40);
+  const view = mobile ? 'cards' : (f.get('view') ?? 'table');
   const sortKey = (f.get('sort') ?? 'rank') as SortKey;
   const sortDir = (f.get('dir') as 'asc' | 'desc' | null) ?? SORTS[sortKey].dir;
 
@@ -113,12 +136,34 @@ export function Solo() {
         <FreshnessBadge />
       </div>
       <div className="stat-row">{stats.map(([l, v]) => <div className="stat" key={l}><div className="v">{v}</div><div className="l">{l}</div></div>)}</div>
-      <FilterBar regions={regions} region={f.region} onRegion={f.setRegion} grade={f.grade} onGrade={f.setGrade} showGrade={core.solo.some((s) => s.grade)} q={f.q} onQ={f.setQ} onReset={() => f.reset()}>
-        <span className="spacer" />
-        <button type="button" className="btn" onClick={exportCsv}>Export CSV</button>
-      </FilterBar>
+      <FilterBar regions={regions} region={f.region} onRegion={f.setRegion} grade={f.grade} onGrade={f.setGrade} showGrade={core.solo.some((s) => s.grade)} q={f.q} onQ={f.setQ} onReset={() => f.reset()} hideReset />
+      {/* Same layout as Ratings: sort controls on the left (cards only), view / export / reset in a fixed group on the right. */}
+      <div className="toolbar">
+        <div className="tool-left">
+          {view === 'cards' && <>
+            <label className="muted" htmlFor="solosort">Sort by</label>
+            <select id="solosort" className="select" value={sortKey} onChange={(e) => f.set({ sort: e.target.value, dir: SORTS[e.target.value as SortKey].dir })}>
+              {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k].label}</option>)}
+            </select>
+            <button type="button" className="btn" onClick={() => f.set({ dir: sortDir === 'asc' ? 'desc' : 'asc' })} aria-label="Reverse sort order">{sortDir === 'asc' ? 'Ascending' : 'Descending'}</button>
+          </>}
+        </div>
+        <div className="tool-right">
+          {!mobile && <div className="seg" role="group" aria-label="View">
+            <button aria-pressed={view === 'table'} onClick={() => f.set({ view: 'table' })}>Table</button>
+            <button aria-pressed={view === 'cards'} onClick={() => f.set({ view: 'cards' })}>Cards</button>
+          </div>}
+          <button type="button" className="btn" onClick={exportCsv}>Export CSV</button>
+          <button type="button" className="btn ghost" onClick={() => f.reset()}>Reset filters</button>
+        </div>
+      </div>
 
-      {!rows.length ? <EmptyState action={<button className="btn primary" onClick={() => f.reset()}>Reset filters</button>}>{COPY.emptyTeams}</EmptyState> : (
+      {!rows.length ? <EmptyState action={<button className="btn primary" onClick={() => f.reset()}>Reset filters</button>}>{COPY.emptyTeams}</EmptyState> : view === 'cards' ? (
+        <>
+          <div className="tcards">{rows.slice(0, shown).map((s, i) => <SoloCard key={s.team} s={s} index={i} tied={(tieRanks.get(s.rank) ?? 0) > 1} max={max} />)}</div>
+          {shown < rows.length && <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}><button className="btn" onClick={() => setShown((x) => x + 80)}>Show more ({rows.length - shown} left)</button></div>}
+        </>
+      ) : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr>

@@ -60,7 +60,7 @@ export function Compare() {
       {teams.length < COMPARE_MAX && <div style={{ maxWidth: 360, marginBottom: 14 }}><TeamInput core={core} value={add} onChange={addTeam} label="Add a team" placeholder="Add a team by number" /></div>}
       {!teams.length ? <EmptyState>Add two or more teams to compare them.</EmptyState> : (<>
         {hasPoolMix(teams) && <p className="warns" role="alert" style={{ marginBottom: 10 }}>{COPY.poolWarningCompare}</p>}
-        <div className="tbl-wrap"><table className="tbl fixed"><colgroup><col style={{ width: 150 }} />{teams.map((t) => <col key={t.team} />)}</colgroup>
+        <div className="tbl-wrap"><table className="tbl fixed" style={{ minWidth: 104 + teams.length * 124 }}><colgroup><col className="c-label" style={{ width: 150 }} />{teams.map((t) => <col key={t.team} />)}</colgroup>
           <thead><tr><th />{teams.map((t) => <th key={t.team} style={{ verticalAlign: 'top' }}>
             <div className="stack" style={{ gap: 6 }}><TeamCell t={t} /><ValueBadge value={t.value} size="m" /><button className="btn sm ghost" onClick={() => setTeams(teams.filter((x) => x !== t).map((x) => x.team))}>Remove</button></div></th>)}</tr></thead>
           <tbody>

@@ -23,6 +23,10 @@ Everything is fetched **in the browser at runtime** from the data repo, never bu
 
 To read from somewhere else, set `VITE_CSV_BASE_URL` at build time (see `.env.example`).
 
+## Phones
+
+Ratings and Solo show cards only (a wide table is hard to read on a phone). The Events list, Event standings and teams, and the Watchlist are cards too. Compare, Predict and the small tables stay tables and scroll sideways at a readable width.
+
 ## Deploying (GitHub to Cloudflare Pages)
 
 Repo: **HHRobotic/recf-scouting**. `.github/workflows/deploy.yml` tests, builds and deploys with Wrangler on every push to `main`, on pull requests (build and test only), and when started by hand. It has **no schedule**, because the site reads its data live.

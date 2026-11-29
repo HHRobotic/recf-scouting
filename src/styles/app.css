@@ -26,7 +26,7 @@ button { cursor: pointer; }
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .header { position: sticky; top: 0; z-index: 30; background: var(--bg); border-bottom: 1px solid var(--border); }
 .header-in { max-width: 1400px; margin: 0 auto; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 16px; }
-.wordmark { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.wordmark { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 8px; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
 .wordmark .a { color: var(--text-muted); font-weight: 500; }
 .wordmark .b { color: var(--accent); }
 .tabs-nav { display: flex; gap: 2px; margin-left: 8px; height: 100%; }
@@ -120,24 +120,25 @@ a.teamlink:hover .code { color: var(--accent); text-decoration: underline; }
 .gt.compact { --cell-py: 4px; } .gt.comfy { --cell-py: 15px; }
 .gt-inner { position: relative; }
 .gt-head { position: sticky; top: 56px; z-index: 5; display: grid; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--text-muted); font-weight: 550; }
-.gt-row { display: grid; align-items: center; border-bottom: 1px solid var(--border); background: var(--surface); content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.gt-row { display: grid; align-items: center; border-bottom: 1px solid var(--border); background: var(--surface); }
 .gt-row:last-of-type { border-bottom: 0; }
 .gt-row.click { cursor: pointer; } .gt-row:hover { background: var(--surface-2); }
 .gt-row.sel { background: var(--secondary-soft); }
 .gt-cell { padding: var(--cell-py, 6px) 8px; min-width: 0; display: flex; align-items: center; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
-.gt-h { padding: 7px 8px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; line-height: 1.2; white-space: normal; overflow-wrap: normal; min-height: 38px; background: var(--surface-2); }
-.gt-cell.right, .gt-h.right { justify-content: flex-end; text-align: right; }
-.gt-h button:not(.info) { background: none; border: 0; padding: 0; font: inherit; color: inherit; display: inline; text-align: inherit; }
-.gt-h button:not(.info):hover { color: var(--text); }
-.gt-h .arrow { color: var(--accent); margin-left: 4px; }
+.gt-h { padding: 7px 8px; min-width: 0; display: flex; align-items: center; line-height: 1.25; white-space: normal; overflow-wrap: normal; min-height: 38px; background: var(--surface-2); }
+.gt-h .hd { display: block; min-width: 0; } .gt-h.right .hd { text-align: right; margin-left: auto; }
+.gt-h .hd.sortable { cursor: pointer; } .gt-h .hd.sortable:hover { color: var(--text); }
+/* last word + sort arrow + info icon never separate, so nothing can be pushed out of the cell or cut off */
+.gt-h .tail { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.gt-cell.right { justify-content: flex-end; text-align: right; }
+.gt-h .arrow { color: var(--accent); font-size: 10px; }
 .gt-more { text-align: center; padding: 14px; font-size: 13px; }
 .sticky-c { position: sticky; z-index: 2; background: inherit; }
 .gt-row .sticky-c { background: var(--surface); } .gt-row:hover .sticky-c { background: var(--surface-2); } .gt-row.sel .sticky-c { background: color-mix(in srgb, var(--secondary) 10%, var(--surface)); }
 .gt-h.sticky-c { background: var(--surface-2); z-index: 6; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .tool-left, .tool-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tool-left.inactive { visibility: hidden; }
-@media (max-width: 760px) { .tool-right { order: -1; width: 100%; } .tool-left.inactive { display: none; } }
+@media (max-width: 760px) { .tool-right { order: -1; width: 100%; } }
 .runcell { position: relative; width: 100%; display: flex; align-items: center; gap: 6px; }
 .runcell .cb { opacity: 0; } .gt-row:hover .cb, .cb:focus-visible, .cb.on { opacity: 1; }
 .cb { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
@@ -354,3 +355,23 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 .toast { position: fixed; z-index: 80; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--accent); border-radius: 999px; padding: 7px 16px; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.35); animation: fade .18s ease; }
 @keyframes fade { from { opacity: 0; } }
 @media (max-width: 760px) { .toast { bottom: 84px; } }
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  /* The desktop sticky header offset (below the site header) only makes sense when the page scrolls it. Inside a sideways-scrolling
+     table wrapper it pushed the header row down over the data, so on phones headers simply stay in place. */
+  .tbl th { position: static; }
+  .tbl { min-width: 520px; }
+  .tbl.small { min-width: 0; }
+  .tbl.fixed td:first-child, .tbl.fixed th:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface-2); }
+  .tbl.fixed td:first-child { background: var(--surface); }
+  .c-label { width: 104px !important; }
+  /* the last line of every page sits above the fixed bottom bar */
+  .footer { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  /* more room for the title: the search button is a keyboard shortcut on a desktop, and Teams has its own search */
+  .search-btn { display: none; }
+  .header-in { gap: 10px; }
+  .result-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .result-row > .muted { grid-column: 1 / -1; order: 3; }
+}
+.result-row > * { min-width: 0; }

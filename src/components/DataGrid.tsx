@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export interface GridCol<T> {
   key: string;
-  header: ReactNode;
+  /** Header text. Its last word, the sort arrow and the info icon are kept together so none of them is ever pushed out or cut off. */
+  header: string;
   /** Smallest width this column may shrink to. */
   minWidth: number;
   /** Fixed columns keep exactly minWidth (grade, win%, counts). Every other column shares the leftover space equally. */
@@ -70,10 +71,7 @@ export function DataGrid<T>({ cols, rows, rowKey, density, sortKey, sortDir, onS
           {cols.map((c, i) => (
             <div key={c.key} role="columnheader" className={`gt-h ${c.align ?? ''} ${stickCls(i)}`} style={stick(i)}
               aria-sort={sortKey === c.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
-              {c.sortable && onSort ? (
-                <button type="button" onClick={() => onSort(c.key)}>{c.header}{sortKey === c.key && <span className="arrow" aria-hidden="true">{sortDir === 'asc' ? '\u25B2' : '\u25BC'}</span>}</button>
-              ) : <span>{c.header}</span>}
-              {c.tip}
+              <HeaderLabel c={c} active={sortKey === c.key} dir={sortDir} onSort={onSort} />
             </div>
           ))}
         </div>
@@ -90,5 +88,18 @@ export function DataGrid<T>({ cols, rows, rowKey, density, sortKey, sortDir, onS
         {limit < rows.length && <div ref={end} className="gt-more muted">Loading more teams</div>}
       </div>
     </div>
+  );
+}
+
+function HeaderLabel<T>({ c, active, dir, onSort }: { c: GridCol<T>; active: boolean; dir?: 'asc' | 'desc'; onSort?: (k: string) => void }) {
+  const words = c.header.split(/\s+/).filter(Boolean);
+  const last = words.pop() ?? '';
+  const sortable = !!(c.sortable && onSort);
+  const press = sortable ? { role: 'button' as const, tabIndex: 0, onClick: () => onSort!(c.key), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSort!(c.key); } } } : {};
+  return (
+    <span className={`hd ${sortable ? 'sortable' : ''}`} {...press}>
+      {words.length > 0 && <>{words.join(' ')} </>}
+      <span className="tail">{last}{active && <span className="arrow" aria-hidden="true">{dir === 'asc' ? '\u25B2' : '\u25BC'}</span>}{c.tip}</span>
+    </span>
   );
 }

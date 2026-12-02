@@ -4,21 +4,29 @@
 
 | Request | What I did |
 | --- | --- |
-| **Header text cut off (last letters)** | **I could not reproduce this**, and I should be straight about it: in my test browser the old headers did not overflow, even with a wide font forced on. So I rebuilt the header so it cannot happen by design: the last word, the sort arrow and the (i) icon are now one unbreakable unit, widths are measured from the real font in *your* browser (plus a safety margin) instead of estimated, and the grid falls back to sideways scrolling rather than ever squeezing a word. If you still see it, send me a screenshot plus browser, OS and zoom level |
-| Info icons part of the column justification | Done, as above: a header's text, arrow and icon are justified together. Checked: the header's right edge and the data's right edge match to the pixel |
-| Scouting sheet sorted by team number | Done |
-| Cards mode keeps "Sort by" where the column controls are | Done. Same slot, same position, in Ratings and Solo |
-| Compact mode: every 4th row cut off and blending in | Almost certainly `content-visibility` on rows (the browser skips painting rows it thinks are off screen). Removed. Checked on the **real 1,235-team data**: no row overflows, rows 2, 6, 10 and so on have the right height and background |
-| Cards mode for Solo | Added, with expandable Best / 2nd / 3rd results |
-| Phones: cards instead of tables | Ratings and Solo are cards-only on phones (no Table button). Events list, Event standings, Event teams and Watchlist are cards on phones. Compare, Predict and the small tables stay tables, now clean (below) |
-| Phone table headers sitting low and cutting off data | A desktop-only sticky offset was applied inside the sideways-scrolling wrapper. Fixed: headers sit at the top. Wider tables scroll sideways at a readable minimum width instead of squishing, and Compare keeps its label column pinned |
-| Footer's last line hidden on phones | Footer now clears the bottom bar |
-| More room for "RECF Scouting" | Hid the search button on phones (it is a keyboard shortcut; Teams has its own search). The title now has about 10px of slack instead of overflowing |
-| Recently viewed names turning into tall 1-3 letter strips | The region and rank text was taking all the width. On phones it now sits on its own line. Checked with the longest real names (including a 40 letter single word): names get 258 to 293 px |
+| Solo and Events headers splitting into single letters | Cause found: a rule that let any column squeeze to one character. Headers now never break inside a word. Checked on Solo, Events and Standings at two window widths |
+| Estimated score spacing | Two identical blocks (same size, same spacing, "to" centered between) |
+| Paper theme contrast | Measured and fixed. The bars had a heavy gray fill on a track that was invisible against the card; they now use a softer violet fill on a visible track. The yellow watchlist underline (a muddy brown in Paper) is now a gold highlight behind the team number |
+| Inconsistent header justification | One rule everywhere: text columns left, number columns right, and header text lines up with its data to the pixel (checked: 0 px off on every right-aligned column). The cause of the staggered feel was info icons and sort arrows pushing the header text away from the data. They now hang off the far side. Boxed numbers (Team Rating) also line their digits up with plain numbers |
+| Watchlist bar vanishing on hover | Fixed: it was a row shadow that cell backgrounds painted over on hover. It is now drawn on the first cell |
+| Presets | Basic: no events/matches. Advanced: Basic + CCWM, OPR, DPR, Solo. All: Advanced + events and matches. Raw Elo is small text under Elo (in All, or tick it in Columns), not a column. Your old Advanced and All were identical because events and matches were in Basic; that is why |
+| Playoff seeds | Tracked with your R16 pairing, carried through byes and upsets. Seeds show on every bracket card and bye card. Tested for 16, 12, 10, 8, 6 and 4 alliances |
+| **Alliances tab** | New, appears when playoffs exist. Seed 1 to N, captain first, stats, series record, status, and **title chance that sums to exactly 100.0%**. Played out exactly over the bracket tree from the match predictor, respecting results so far. Finals are best of three only at Worlds-qualifying events and Worlds (decided from the event's level and name, and overridden if more than one final match was really played) |
+| Projections | Win chance and score estimate (with `~`) on scheduled matches, in event match lists and a team's upcoming matches. A "Show projections" toggle (remembered). Where a team has no rating yet it says so instead of showing nothing |
+| **Stats page** | New. Averages, playoff upsets (blue win = lower seed) overall and by round, qualification vs playoff scoring, top 3 highest ranked matches, top 3 highest scoring alliance, top 3 highest total. Filter by region and grade |
+| More team tickers | Good coder, Good driver, Well rounded, High scoring, Lockdown defense, Big margins, Rarely loses, Veteran, Hot streak, Improving. Thresholds are in `constants.ts`. Each shows its "top n%" on hover |
+| Official rank | Used for the order and number in event standings. WP and SP are still calculated |
+| Team order | Reversed once, in the data layer, so it applies everywhere: match cards, bracket, dialog, a team's match rows, alliances |
 
-**What I could not verify:** the header cut-off on your machine (above). The compact-row cause is my best diagnosis, not a reproduction.
+**Please check these assumptions**
+- Red is the better seed in every playoff match, so blue winning is an upset. This is what you told me; seeds depend on it.
+- The bracket numbering follows your R16 list. If real events number their matches differently, seeds would be wrong. I could not test on a real event.
+- The Stats page loads event files in the browser. One region is cheap; "all events" means every event file, so it asks first. A backend-made `stats.json` would make it instant if you ever want that.
+- With a grade chosen, a match counts only when all four teams are that grade.
+- Team order reversal assumes the API order is consistently the opposite of the event's display order.
 
 ---
+
 
 ## Read this first: one backend bug
 

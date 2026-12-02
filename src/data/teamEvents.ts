@@ -21,14 +21,19 @@ export function useTeamEventFiles(detail: TeamDetail | null, version: string) {
 
 type TeamMatch = TeamDetail['matches'][number];
 
-/** Elo change of every team in a match, found by matching the event file's copy of it. Falls back to what the team file has. */
+/** This match as the event file has it (alliances in display order, captain first), found by round, slot, match number and the four teams. */
+export function findEventMatch(m: TeamMatch, team: string, files: Map<string, EventDetail> | null) {
+  const ev = files?.get(m.eventId);
+  if (!ev) return null;
+  const codes = new Set([team, ...m.partners, ...m.opponents]);
+  return ev.matchList.find((x) => x.round === (m.round ?? x.round) && x.instance === m.instance && x.matchnum === m.matchnum
+    && [...x.red.teams, ...x.blue.teams].length === codes.size && [...x.red.teams, ...x.blue.teams].every((t) => codes.has(t.code))) ?? null;
+}
+
+/** Elo change of every team in a match, taken from the event file's copy of it. Falls back to what the team file has. */
 export function matchDeltas(m: TeamMatch, team: string, files: Map<string, EventDetail> | null): Record<string, number> {
   if (Object.keys(m.deltas).length) return m.deltas;
-  const ev = files?.get(m.eventId);
-  if (!ev) return m.eloDelta != null ? { [team]: m.eloDelta } : {};
-  const codes = new Set([team, ...m.partners, ...m.opponents]);
-  const hit = ev.matchList.find((x) => x.round === (m.round ?? x.round) && x.instance === m.instance && x.matchnum === m.matchnum
-    && [...x.red.teams, ...x.blue.teams].length === codes.size && [...x.red.teams, ...x.blue.teams].every((t) => codes.has(t.code)));
+  const hit = findEventMatch(m, team, files);
   if (!hit) return m.eloDelta != null ? { [team]: m.eloDelta } : {};
   const out: Record<string, number> = {};
   for (const t of [...hit.red.teams, ...hit.blue.teams]) if (t.eloDelta != null) out[t.code] = t.eloDelta;
@@ -36,8 +41,22 @@ export function matchDeltas(m: TeamMatch, team: string, files: Map<string, Event
 }
 
 /**
+ * The two alliances of a match in display order: yours first, then the opponents, each captain first.
+ * The team file lists only the partner and opponents, so the event file supplies the real order when it has loaded.
+ */
+export function alliancesOf(m: TeamMatch, team: string, files: Map<string, EventDetail> | null): { mine: string[]; theirs: string[] } {
+  const hit = findEventMatch(m, team, files);
+  if (hit) {
+    const mineSide = hit.red.teams.some((t) => t.code === team) ? hit.red : hit.blue;
+    const other = mineSide === hit.red ? hit.blue : hit.red;
+    return { mine: mineSide.teams.map((t) => t.code), theirs: other.teams.map((t) => t.code) };
+  }
+  return { mine: [team, ...m.partners], theirs: [...m.opponents].reverse() };
+}
+
+/**
  * Average qualification standing as a share of the field: 1st of 40 is the top 2.5%, 10th of 40 the top 25%.
- * Uses the same unofficial standings as the event pages, averaged over every event where the team has qualification results.
+ * Uses the official rank when the event has one (otherwise the standings worked out from matches), averaged over every event where the team has qualification results.
  */
 export function avgQualificationPercent(team: Team, files: Map<string, EventDetail> | null): { percent: number; events: number } | null {
   if (!files) return null;
@@ -46,8 +65,7 @@ export function avgQualificationPercent(team: Team, files: Map<string, EventDeta
     const rows = computeStandings(ev);
     const mine = rows.find((r) => r.team === team.team);
     if (!mine) continue;
-    const size = rows.filter((r) => r.division === mine.division).length;
-    if (size > 0) shares.push(mine.rank / size);
+    if (mine.of > 0) shares.push(Math.min(1, mine.rank / mine.of));
   }
   if (!shares.length) return null;
   const mean = shares.reduce((a, b) => a + b, 0) / shares.length;

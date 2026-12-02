@@ -6,7 +6,7 @@ import { FEATURES } from '../config/features';
 import { FilterBar, gradeName } from '../components/Filters';
 import { Histogram, Scatter } from '../components/charts';
 import { TeamLink } from '../components/team';
-import { EmptyState, ErrorState, InfoTip, TableSkeleton, Tip } from '../components/ui';
+import { EmptyState, ErrorState, InfoTip, TableSkeleton, Th, Tip } from '../components/ui';
 import { useData } from '../data/DataContext';
 import type { SoloRow } from '../data/types';
 import { downloadCsv, nf } from '../lib/format';
@@ -116,11 +116,7 @@ export function Solo() {
     ['No coding', n ? `${Math.round((rows.filter((r) => r.coding === 0).length / n) * 100)}%` : '\u2014'],
   ];
   const onSort = (k: SortKey) => f.set(k === sortKey ? { sort: k, dir: sortDir === 'asc' ? 'desc' : 'asc' } : { sort: k, dir: SORTS[k].dir });
-  const SortTh = ({ k, right }: { k: SortKey; right?: boolean }) => (
-    <th className={right ? 'r' : ''} aria-sort={sortKey === k ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
-      <button type="button" onClick={() => onSort(k)}>{SORTS[k].label}{sortKey === k && <span className="arrow" aria-hidden="true"> {sortDir === 'asc' ? '\u25B2' : '\u25BC'}</span>}</button>
-    </th>
-  );
+  const SortTh = ({ k, right }: { k: SortKey; right?: boolean }) => <Th right={right} sort={{ active: sortKey === k, dir: sortDir, onClick: () => onSort(k) }}>{SORTS[k].label}</Th>;
   const exportCsv = () => downloadCsv('recf-scouting-solo-standings.csv',
     ['Row', 'Rank', 'Team', 'Name', 'Region', 'Grade', 'Combined', 'Coding', 'Driving', 'Best event', '2nd coding', '2nd driving', '2nd event', '3rd coding', '3rd driving', '3rd event'],
     rows.map((r, i) => [i + 1, r.rank, r.team, r.name, r.eventRegion, r.grade ?? '', r.score, r.coding, r.driving, r.event ?? '', r.coding2 ?? '', r.driving2 ?? '', r.event2 ?? '', r.coding3 ?? '', r.driving3 ?? '', r.event3 ?? '']));
@@ -167,11 +163,11 @@ export function Solo() {
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr>
-              <th className="r">#</th>
+              <Th right>#</Th>
               {(['rank', 'team', 'region'] as SortKey[]).map((k) => <SortTh key={k} k={k} right={k === 'rank'} />)}
-              <th>Grade</th>
+              <Th>Grade</Th>
               {(['score', 'coding', 'driving'] as SortKey[]).map((k) => <SortTh key={k} k={k} right />)}
-              <th style={{ minWidth: 140 }}>Split</th><th>Event</th>
+              <Th>Split</Th><Th>Event</Th>
             </tr></thead>
             <tbody>
               {rows.map((s, i) => {

@@ -1,6 +1,7 @@
 // Feature flags. Set a flag to false to hide its nav item, route, and buttons.
 export const FEATURES = {
   predictor: true,
+  stats: true,
   watchlist: true,
   notes: true,
   compare: true,

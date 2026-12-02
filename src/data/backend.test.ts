@@ -55,13 +55,23 @@ describe('backend files', () => {
     expect(b.ghosts).toHaveLength(4);
     expect(b.nodes.find((n) => n.col === 3)!.series.winner).not.toBeNull();
   });
-  it('standings use qualification only, and their Elo total includes the playoffs', () => {
+  it('standings use the official rank for order and number, and still work out WP and SP', () => {
     const s = computeStandings(ev);
     expect(s.length).toBe(24);
+    expect(s.every((r) => r.official)).toBe(true);
+    expect(s.map((r) => r.rank)).toEqual([...s.map((r) => r.rank)].sort((a, b) => a - b)); // listed in official order
+    const official = new Map(ev.rankings.map((k) => [k.team, k.rank]));
+    expect(s.every((r) => r.rank === official.get(r.team))).toBe(true);
+    expect(s.every((r) => r.wp >= 0 && r.wp <= 2 && r.sp > 0)).toBe(true); // WP and SP are still calculated
     const top = s[0];
     const direct = ev.matchList.flatMap((m) => [...m.red.teams, ...m.blue.teams]).filter((t) => t.code === top.team).reduce((a, t) => a + (t.eloDelta ?? 0), 0);
-    expect(top.elo).toBeCloseTo(direct, 5);
-    expect(s.every((r, i) => i === 0 || r.wp <= s[i - 1].wp + 1e-9)).toBe(true);
+    expect(top.elo).toBeCloseTo(direct, 5); // Elo total still includes the playoffs
+  });
+  it('alliance teams are shown in the reverse of the API order, so the captain comes first', () => {
+    const raw = read('events/9001.json');
+    const apiFirst = raw.matches[0].red.teams.map((t: { code: string }) => t.code);
+    const shown = toEventDetail(raw).matchList[0].red.teams.map((t) => t.code);
+    expect(shown).toEqual([...apiFirst].reverse());
   });
   it('average qualification rank is a top-n% between 1 and 100', () => {
     const q = avgQualificationPercent({ team: '1004A' } as Team, new Map([[ev.id, ev]]));

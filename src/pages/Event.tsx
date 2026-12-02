@@ -5,7 +5,10 @@ import { COPY } from '../config/copy';
 import { FEATURES } from '../config/features';
 import { Delta, Surrogate, TeamCell, TeamLink, ValueBadge } from '../components/team';
 import { Bracket } from '../components/Bracket';
-import { EmptyState, ErrorState, Icon, InfoTip, Skeleton, Tabs } from '../components/ui';
+import { AlliancesTab } from '../components/Alliances';
+import { ProjectionLine, ProjectionMissing, ProjectionToggle, useProjectionsOn } from '../components/Projection';
+import { projectMatch, type Projection } from '../data/projection';
+import { EmptyState, ErrorState, Icon, Skeleton, Tabs, Th } from '../components/ui';
 import { gradeShort, normCode } from '../data/derive';
 import { useData, useResource } from '../data/DataContext';
 import { loadEvent } from '../data/load';
@@ -18,9 +21,9 @@ import { computeStandings } from '../data/standings';
 
 const ROUND_NAME: Record<number, string> = { 2: 'Qualification', 6: 'Round of 16', 3: 'Quarterfinals', 4: 'Semifinals', 5: 'Finals' };
 const ROUND_ORDER = [2, 6, 3, 4, 5];
-type TabKey = 'standings' | 'matches' | 'playoffs' | 'teams' | 'solo';
+type TabKey = 'standings' | 'matches' | 'playoffs' | 'alliances' | 'teams' | 'solo';
 
-function MatchCard({ m, watch }: { m: EventMatch; watch: string[] }) {
+function MatchCard({ m, watch, proj, showMissing }: { m: EventMatch; watch: string[]; proj?: Projection | null; showMissing?: boolean }) {
   const win = m.scored && m.red.score != null && m.blue.score != null && m.red.score !== m.blue.score ? (m.red.score > m.blue.score ? 'red' : 'blue') : null;
   const al = (side: 'red' | 'blue') => {
     const s = m[side];
@@ -35,6 +38,7 @@ function MatchCard({ m, watch }: { m: EventMatch; watch: string[] }) {
     <div className="mcard">
       <div className="mn"><b>{m.name || `Match ${m.matchnum}`}</b><span title={m.timeEstimated ? 'Estimated time' : undefined}>{fmtMatchTime(m.scheduled, m.timeEstimated, false)}</span>{!m.scored && <span className="chip">Scheduled</span>}</div>
       {al('red')}{al('blue')}
+      {proj ? <ProjectionLine p={proj} /> : showMissing ? <ProjectionMissing /> : null}
     </div>
   );
 }
@@ -51,6 +55,7 @@ export function EventPage() {
   const [teamSort, setTeamSort] = useState<{ key: string; dir: 'asc' | 'desc' }>({ key: 'team', dir: 'asc' });
   const watch = watchStore.useValue();
   const mobile = useIsMobile();
+  const projectionsOn = useProjectionsOn();
   const d = res.data;
   useTitle(d ? `${d.name} | ${SITE_NAME}` : `Event | ${SITE_NAME}`);
   useEffect(() => { setTab(null); setDivision(''); setRound(''); }, [id]);
@@ -74,6 +79,7 @@ export function EventPage() {
   const multiDiv = d.divisions.length > 1;
   const shownStandings = standings.filter((r) => !division || r.division === division);
   const showElo = standings.some((r) => r.elo != null);
+  const officialRanks = standings.some((r) => r.official);
   const hasBracket = d.matchList.some((m) => [3, 4, 5, 6].includes(m.round));
   const hasStandings = standings.length > 0;
   const hasMatches = d.matchList.some((m) => m.round !== 1);
@@ -86,7 +92,7 @@ export function EventPage() {
   const soloSorted = [...d.solo].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
   const tabs: { key: TabKey; label: string }[] = [
     ...(hasStandings ? [{ key: 'standings' as const, label: 'Standings' }] : []), ...(hasMatches ? [{ key: 'matches' as const, label: 'Matches' }] : []),
-    ...(hasBracket ? [{ key: 'playoffs' as const, label: 'Playoffs' }] : []), { key: 'teams' as const, label: d.ui === 'upcoming' ? 'Registered teams' : 'Teams' },
+    ...(hasBracket ? [{ key: 'playoffs' as const, label: 'Playoffs' }, { key: 'alliances' as const, label: 'Alliances' }] : []), { key: 'teams' as const, label: d.ui === 'upcoming' ? 'Registered teams' : 'Teams' },
     ...(d.solo.length ? [{ key: 'solo' as const, label: 'Solo' }] : []),
   ];
   const active: TabKey = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0].key;
@@ -109,9 +115,7 @@ export function EventPage() {
   });
   const sortBy = (key: string, first: 'asc' | 'desc') => setTeamSort((p) => (p.key === key ? { key, dir: p.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: first }));
   const SortTh = ({ k, label, first = 'desc', right = true }: { k: string; label: string; first?: 'asc' | 'desc'; right?: boolean }) => (
-    <th className={right ? 'r' : ''} aria-sort={teamSort.key === k ? (teamSort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
-      <button type="button" onClick={() => sortBy(k, first)}>{label}{teamSort.key === k && <span className="arrow" aria-hidden="true"> {teamSort.dir === 'asc' ? '\u25B2' : '\u25BC'}</span>}</button>
-    </th>
+    <Th right={right} sort={{ active: teamSort.key === k, dir: teamSort.dir, onClick: () => sortBy(k, first) }}>{label}</Th>
   );
 
   return (
@@ -127,21 +131,21 @@ export function EventPage() {
           {divisionSelect && <div className="filters">{divisionSelect}</div>}
           {mobile ? (
             <><div className="tcards">{shownStandings.map((r) => { const t = T(r.team), x = statMap.get(r.team); return (
-              <div key={`${r.division}-${r.team}`} className="tcard" style={watch.includes(r.team) ? { boxShadow: 'inset 3px 0 0 var(--secondary)' } : undefined}>
+              <div key={`${r.division}-${r.team}`} className={`tcard ${watch.includes(r.team) ? 'watch-card' : ''}`}>
                 <div className="tcard-top"><span className="muted num" style={{ width: 26 }}>{r.rank}</span><div style={{ flex: 1, minWidth: 0 }}>{t ? <TeamCell t={t} /> : <TeamLink code={r.team}>{r.team}</TeamLink>}</div><ValueBadge value={t?.value ?? null} /></div>
                 <div className="tcard-stats"><span>W-L-T <b>{record(r.w, r.l, r.t)}</b></span><span>WP <b>{r.wp.toFixed(2)}</b></span><span>SP <b>{r.sp.toFixed(1)}</b></span>{showElo && <span>Elo <Delta v={r.elo} /></span>}</div>
                 <details><summary>CCWM, OPR, DPR</summary><div className="kv"><span>CCWM</span><span>{nf(x?.ccwm, 1)}</span><span>OPR</span><span>{nf(x?.opr, 1)}</span><span>DPR</span><span>{nf(x?.dpr, 1)}</span><span>TrueSkill</span><span>{nf(t?.tsRating, 1)}</span></div></details>
-              </div>); })}</div><p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{COPY.standingsNote}</p></>
+              </div>); })}</div><p className="muted" style={{ fontSize: 12.5, marginTop: 8 }}>{officialRanks ? COPY.standingsNoteOfficial : COPY.standingsNote}</p></>
           ) : (
           <div className="tbl-wrap"><table className="tbl"><thead><tr>
-            <th className="r">Rank</th>{multiDiv && !division && <th>Division</th>}<th>Team</th><th className="r">W-L-T</th>
-            <th className="r">WP <InfoTip text={COPY.wpTip} label="About WP" /></th><th className="r">SP <InfoTip text={COPY.spTip} label="About SP" /></th>
-            <th className="r">CCWM <InfoTip text={COPY.eventStatTip} label="About CCWM at this event" /></th><th className="r">OPR</th><th className="r">DPR</th>
-            {showElo && <th className="r">Elo <InfoTip text={COPY.eventEloTip} label="About Elo change" /></th>}
-            <th className="r">{VALUE_LABEL}</th><th className="r">TrueSkill</th>
+            <Th right info={officialRanks ? COPY.rankOfficialTip : undefined}>Rank</Th>{multiDiv && !division && <Th>Division</Th>}<Th>Team</Th><Th right>W-L-T</Th>
+            <Th right info={COPY.wpTip}>WP</Th><Th right info={COPY.spTip}>SP</Th>
+            <Th right info={COPY.eventStatTip}>CCWM</Th><Th right>OPR</Th><Th right>DPR</Th>
+            {showElo && <Th right info={COPY.eventEloTip}>Elo</Th>}
+            <Th right>{VALUE_LABEL}</Th><Th right>TrueSkill</Th>
           </tr></thead><tbody>
             {shownStandings.map((r) => { const t = T(r.team), x = statMap.get(r.team); return (
-              <tr key={`${r.division}-${r.team}`} style={watch.includes(r.team) ? { boxShadow: 'inset 3px 0 0 var(--secondary)' } : undefined}>
+              <tr key={`${r.division}-${r.team}`} className={watch.includes(r.team) ? 'watch-row' : undefined}>
                 <td className="r num">{r.rank}</td>
                 {multiDiv && !division && <td className="muted">{d.divisions.find((x2) => x2.id === r.division)?.name ?? r.division}</td>}
                 <td>{t ? <TeamCell t={t} /> : <TeamLink code={r.team}>{r.team}</TeamLink>}</td>
@@ -149,7 +153,7 @@ export function EventPage() {
                 <td className="r num">{nf(x?.ccwm, 1)}</td><td className="r num">{nf(x?.opr, 1)}</td><td className="r num">{nf(x?.dpr, 1)}</td>
                 {showElo && <td className="r"><Delta v={r.elo} /></td>}
                 <td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td></tr>); })}
-          </tbody></table><p className="muted" style={{ fontSize: 12.5, padding: 10 }}>{COPY.standingsNote}</p></div>
+          </tbody></table><p className="muted" style={{ fontSize: 12.5, padding: 10 }}>{officialRanks ? COPY.standingsNoteOfficial : COPY.standingsNote}</p></div>
           )}
         </>
       )}
@@ -159,12 +163,14 @@ export function EventPage() {
           {divisionSelect}
           <select className="select" aria-label="Round" value={round} onChange={(e) => setRound(e.target.value)}><option value="">All rounds</option>{rounds.map((r) => <option key={r} value={r}>{ROUND_NAME[r]}</option>)}</select>
           <input className="input" placeholder="Team number" aria-label="Filter by team" value={tq} onChange={(e) => setTq(e.target.value)} />
+          {matches.some((m) => !m.scored) && <ProjectionToggle />}
           {FEATURES.watchlist && <label className="check"><input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> My watchlist</label>}
         </div>
-        {matches.length ? <div className="mcards">{matches.map((m) => <MatchCard key={m.id} m={m} watch={watch} />)}</div> : <EmptyState>{COPY.emptyMatchesEvent}</EmptyState>}
+        {matches.length ? <div className="mcards">{matches.map((m) => <MatchCard key={m.id} m={m} watch={watch} proj={projectionsOn && !m.scored ? projectMatch(core, m.red.teams.map((t) => t.code), m.blue.teams.map((t) => t.code)) : null} showMissing={projectionsOn && !m.scored} />)}</div> : <EmptyState>{COPY.emptyMatchesEvent}</EmptyState>}
       </>)}
 
       {active === 'playoffs' && <Bracket matches={d.matchList.filter((m) => !division || m.division === division)} />}
+      {active === 'alliances' && <AlliancesTab event={d} core={core} />}
 
       {active === 'teams' && (teamCodes.length && mobile ? (
         <>
@@ -189,7 +195,7 @@ export function EventPage() {
         <SortTh k="opr" label="OPR" /><SortTh k="dpr" label="DPR" first="asc" /><SortTh k="ccwm" label="CCWM" />
       </tr></thead><tbody>
         {teamsSorted.map((c) => { const t = T(c), r = reg.get(c), x = statMap.get(c);
-          return <tr key={c}><td>{t ? <TeamCell t={t} star /> : <span className="teamcell"><span className="code">{c}</span><span className="nm">{r?.name}</span></span>}</td>
+          return <tr key={c} className={watch.includes(c) ? 'watch-row' : undefined}><td>{t ? <TeamCell t={t} star /> : <span className="teamcell"><span className="code">{c}</span><span className="nm">{r?.name}</span></span>}</td>
             <td className="muted">{r?.region ?? t?.region ?? '\u2014'} {(r?.grade ?? t?.grade) && <span className="gchip">{gradeShort(r?.grade ?? t?.grade ?? null)}</span>}</td>
             <td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td><td className="r num">{nf(t?.adjRating)}</td>
             <td className="r num">{nf(x?.opr)}</td><td className="r num">{nf(x?.dpr)}</td><td className="r num">{nf(x?.ccwm)}</td></tr>; })}

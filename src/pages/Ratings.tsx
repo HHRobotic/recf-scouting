@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { PAGE_SIZE_CARDS, SITE_NAME, VALUE_LABEL } from '../config/constants';
 import { COPY } from '../config/copy';
 import { FEATURES } from '../config/features';
-import { RATINGS_COLS, activeMetric, activeMetricLabel, colLabel, colsForPreset, compareRows, viewCols, type ColCtx } from '../config/columns';
+import { RATINGS_COLS, activeMetric, activeMetricLabel, colLabel, colsForPreset, compareRows, showRawElo, viewCols, type ColCtx } from '../config/columns';
 import { DataGrid, type GridCol } from '../components/DataGrid';
 import { Drawer } from '../components/Drawer';
 import { FilterBar, gradeName } from '../components/Filters';
@@ -91,7 +91,7 @@ export function Ratings() {
   if (status === 'loading') return <TableSkeleton />;
   if (status === 'error' || !core) return <ErrorState onRetry={retry} detail={error} />;
 
-  const ctx: ColCtx = { core, rankMap: core.overall(metric), rankLabel: `${activeMetricLabel(sortKey)} rank`, selected, toggle };
+  const ctx: ColCtx = { core, rankMap: core.overall(metric), rankLabel: `${activeMetricLabel(sortKey)} rank`, selected, toggle, showRaw: showRawElo(prefs.preset, prefs.cols) };
   const cols = colsForPreset(prefs.preset, prefs.cols);
   // A header word must never be cut off, so each column is at least as wide as its longest word as the browser really draws it
   // (measured, not estimated), plus room for the sort arrow after the last word and a safety margin. A header may wrap
@@ -112,7 +112,7 @@ export function Ratings() {
     f.set(k === sortKey ? { dir: sortDir === 'asc' ? 'desc' : 'asc', sort: k } : { sort: k, dir: def });
   };
   const exportCsv = () => {
-    const ex = RATINGS_COLS.filter((c) => c.csv && (c.key === 'name' || cols.some((x) => x.key === c.key)));
+    const ex = RATINGS_COLS.filter((c) => c.csv && (c.key === 'name' || (c.virtual ? ctx.showRaw : cols.some((x) => x.key === c.key))));
     downloadCsv('recf-scout-ratings.csv', ex.map((c) => c.csvLabel ?? colLabel(c, ctx)), rows.map((t, i) => ex.map((c) => c.csv!(t, i, ctx))));
   };
   const resetAll = () => { setSelected(new Set()); f.reset({ hideProv: null } as any); };
@@ -138,10 +138,10 @@ export function Ratings() {
             <button className="btn" aria-expanded={colMenu} onClick={() => setColMenu((o) => !o)}>Columns</button>
             {colMenu && (
               <div className="pop" style={{ minWidth: 200 }}>
-                {viewCols.filter((c) => c.key !== 'n' && c.key !== 'team').map((c) => (
+                {[...viewCols.filter((c) => c.key !== 'n' && c.key !== 'team'), RATINGS_COLS.find((c) => c.key === 'rawElo')!].map((c) => (
                   <label key={c.key} className="check" style={{ display: 'flex', padding: '4px 6px' }}>
-                    <input type="checkbox" checked={cols.some((x) => x.key === c.key)} onChange={(e) => {
-                      const cur = cols.map((x) => x.key);
+                    <input type="checkbox" checked={c.virtual ? ctx.showRaw : cols.some((x) => x.key === c.key)} onChange={(e) => {
+                      const cur = [...cols.map((x) => x.key), ...(ctx.showRaw ? ['rawElo'] : [])];
                       const next = e.target.checked ? [...cur, c.key] : cur.filter((k) => k !== c.key);
                       prefsStore.set((p) => ({ ...p, preset: 'custom', cols: next }));
                     }} /> {colLabel(c, ctx)}

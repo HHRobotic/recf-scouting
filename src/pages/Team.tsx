@@ -13,7 +13,7 @@ import type { Team, TeamDetail } from '../data/types';
 import { nf, pct, record } from '../lib/format';
 import { useIsMobile, useTitle } from '../lib/hooks';
 import { notesStore, pushRecent } from '../lib/store';
-import { EloChart, MatchHistory, SimilarList, UpcomingCard } from '../components/TeamHistory';
+import { EloChart, MatchHistory, SimilarList, UpcomingCard, playOrder } from '../components/TeamHistory';
 import { useUpcomingEvents } from '../data/upcoming';
 import { avgQualificationPercent, useTeamEventFiles } from '../data/teamEvents';
 import type { EventDetail } from '../data/types';
@@ -72,18 +72,19 @@ function Notes({ code }: { code: string }) {
 function Overview({ core, t, detail, upcoming, upcomingLoading, files }: { core: Core; t: Team; detail: TeamDetail | null; upcoming: UpcomingEvent[]; upcomingLoading: boolean; files: Map<string, EventDetail> | null }) {
   const mobile = useIsMobile();
   const peers = useMemo(() => peersOf(core, t), [core, t]);
-  const chips = strengths(core, t);
+  const recent = useMemo(() => (detail ? [...detail.matches].filter((m) => m.scored).sort(playOrder(detail)).reverse().map((m) => ({ win: m.result === 'W' || /^win/i.test(m.result) || (m.scoreFor != null && m.scoreAgainst != null && m.scoreFor > m.scoreAgainst), eloDelta: m.eloDelta })) : undefined), [detail]);
+  const chips = strengths(core, t, recent);
   const sim = useMemo(() => similarTeams(core, t, SIMILAR_COUNT), [core, t]);
   const simRegion = useMemo(() => similarTeams(core, t, SIMILAR_COUNT, t.region), [core, t]);
   return (
     <>
-      <UpcomingCard events={upcoming} detail={detail} team={t} loading={upcomingLoading} />
+      <UpcomingCard events={upcoming} detail={detail} team={t} loading={upcomingLoading} files={files} />
       <div className="card" style={{ marginBottom: 14 }}>
         <h3 style={{ marginBottom: 10 }}>{VALUE_LABEL} breakdown</h3>
         <div className="stack" style={{ gap: 8 }}>{VALUE_PARTS.map((p) => <PartBar key={p.key} label={p.label} weight={p.weight} v={t[p.key]} />)}</div>
         {t.valueSolo == null && <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>{COPY.noSoloNote}</p>}
       </div>
-      {chips.length > 0 && <div className="strengths" style={{ marginBottom: 14 }}>{chips.map((c) => <Tip key={c.label} text={`Top ${c.pct}% (${c.hint})`}><span className="chip on">{c.label}</span></Tip>)}</div>}
+      {chips.length > 0 && <div className="strengths" style={{ marginBottom: 14 }}>{chips.map((c) => <Tip key={c.label} text={c.pct != null ? `Top ${c.pct}% (${c.hint})` : c.hint}><span className="chip on">{c.label}</span></Tip>)}</div>}
       <div className="two-col" style={{ marginBottom: 14 }}>
         <RecordCard t={t} files={files} />
         <div className="card">

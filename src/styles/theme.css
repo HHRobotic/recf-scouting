@@ -15,6 +15,8 @@
   --win: #2DD4BF; --loss: #8794B3; --tie: #8E8A9C;
   --side-red: #E8683A; --side-blue: #5B9BFF;
   --split-driving: #8E8A9C;
+  --bar-fill: #9B94AE; --bar-track: #2A2636;
+  --watch: #F2C94C; --watch-bg: rgba(242, 201, 76, 0.22);
   --shadow: none;
 }
 [data-theme='paper'] {
@@ -27,5 +29,7 @@
   --win: #0F9D8A; --loss: #5C6B8A; --tie: #7A7488;
   --side-red: #C2441A; --side-blue: #1F5FD1;
   --split-driving: #B4ADC6;
+  --bar-fill: #7F7396; --bar-track: #E0D7E6;
+  --watch: #D9A000; --watch-bg: rgba(240, 184, 0, 0.30);
   --shadow: 0 1px 2px rgba(27, 22, 32, 0.06);
 }

@@ -20,6 +20,8 @@ export interface BSeries {
   /** Set when three ties in a row gave the win to the red alliance of the third tie. */
   autoRed: { alliance: 'a' | 'b'; match: string } | null;
   played: boolean; winner: 'a' | 'b' | null;
+  /** Alliance seeds (1 is best). Null when they cannot be worked out. Red is always the better seed. */
+  seedA: number | null; seedB: number | null;
 }
 export interface BSlot { kind: 'series'; series: BSeries } 
 export interface BNode {
@@ -30,7 +32,7 @@ export interface BNode {
 export interface BGhost { id: string; col: number; row: number; teams: string[]; toNode: string; slot: 0 | 1 }
 export interface Bracket { columns: number[]; nodes: BNode[]; ghosts: BGhost[]; rows: number }
 
-const codes = (side: EventMatch['red']) => side.teams.map((t) => t.code).sort();
+const codes = (side: EventMatch['red']) => side.teams.map((t) => t.code); // keeps the display order (captain first)
 const overlap = (x: string[], y: string[]) => x.filter((c) => y.includes(c)).length;
 
 export function buildSeries(matches: EventMatch[]): BSeries[] {
@@ -66,9 +68,76 @@ export function buildSeries(matches: EventMatch[]): BSeries[] {
     const total = (x: number[]) => x.reduce((p, q) => p + q, 0);
     const winner = !played ? null : autoRed ? autoRed.alliance : a.wins !== b.wins ? (a.wins > b.wins ? 'a' : 'b') : total(a.points) !== total(b.points) ? (total(a.points) > total(b.points) ? 'a' : 'b') : null;
     const round = first.round, instance = first.instance;
-    out.push({ id: k, round, instance, label: round === 5 ? 'Final' : `${ROUND_TAG[round]} ${instance}`, a, b, games: ms.length, matches: ms, ties, autoRed, played, winner });
+    out.push({ id: k, round, instance, label: round === 5 ? 'Final' : `${ROUND_TAG[round]} ${instance}`, a, b, games: ms.length, matches: ms, ties, autoRed, played, winner, seedA: null, seedB: null });
   }
-  return out.sort((x, y) => BRACKET_ROUNDS.indexOf(x.round as 6) - BRACKET_ROUNDS.indexOf(y.round as 6) || x.instance - y.instance);
+  out.sort((x, y) => BRACKET_ROUNDS.indexOf(x.round as 6) - BRACKET_ROUNDS.indexOf(y.round as 6) || x.instance - y.instance);
+  assignSeeds(out);
+  return out;
+}
+
+/**
+ * The bracket is a fixed 16 seed tree. Round of 16 slot k pits these seeds against each other (better seed first):
+ * R16-1 is 1v16, R16-2 is 8v9, R16-3 is 4v13, R16-4 is 5v12, R16-5 is 2v15, R16-6 is 7v10, R16-7 is 3v14, R16-8 is 6v11.
+ * Quarterfinal j takes the winners of R16 slots 2j-1 and 2j, semifinal i takes quarterfinals 2i-1 and 2i, and the final takes both semifinals.
+ * With fewer than 16 alliances the missing seeds just never appear, and the better seed of each pair walks through on a bye.
+ * Red is always the better seed, so blue is the lower seed in every playoff match.
+ */
+export const R16_PAIRS: [number, number][] = [[1, 16], [8, 9], [4, 13], [5, 12], [2, 15], [7, 10], [3, 14], [6, 11]];
+const CHILD_ROUND: Record<number, number> = { 3: 6, 4: 3, 5: 4 };
+const SPAN: Record<number, number> = { 6: 1, 3: 2, 4: 4, 5: 8 }; // how many R16 slots a node covers
+
+/** Every seed that could ever reach this spot in the bracket. */
+export function subtreeSeeds(round: number, instance: number): number[] {
+  const first = (instance - 1) * SPAN[round];
+  return R16_PAIRS.slice(first, first + SPAN[round]).flat();
+}
+
+/** How many separate alliances appear anywhere in the playoffs (alliances keep their teams, so overlapping team lists are the same alliance). */
+export function countAlliances(series: BSeries[]): number {
+  const groups: string[][] = [];
+  for (const al of series.flatMap((s) => [s.a.teams, s.b.teams])) {
+    const hit = groups.filter((g) => g.some((c) => al.includes(c)));
+    const merged = [...new Set([...hit.flat(), ...al])];
+    for (const h of hit) groups.splice(groups.indexOf(h), 1);
+    groups.push(merged);
+  }
+  return groups.length;
+}
+
+export const winnerSeed = (s: BSeries): number | null => (s.winner === 'a' ? s.seedA : s.winner === 'b' ? s.seedB : null);
+
+function assignSeeds(series: BSeries[]) {
+  if (!series.length) return;
+  const n = countAlliances(series);
+  const present = (seeds: number[]) => seeds.filter((x) => x <= n);
+  const find = (round: number, instance: number) => series.find((x) => x.round === round && x.instance === instance);
+  for (const s of series) { // already in round order
+    if (s.round === 6) {
+      const pair = R16_PAIRS[s.instance - 1];
+      if (pair) { s.seedA = pair[0]; s.seedB = pair[1]; }
+      continue;
+    }
+    const childRound = CHILD_ROUND[s.round];
+    const kids = [find(childRound, 2 * s.instance - 1), find(childRound, 2 * s.instance)];
+    const sides = [s.a, s.b];
+    const seeds: (number | null)[] = [null, null];
+    const used = new Set<number>();
+    // An alliance that won a match in the round before keeps the seed it had.
+    sides.forEach((side, i) => {
+      kids.forEach((k, ki) => {
+        if (seeds[i] != null || used.has(ki) || !k || k.winner == null) return;
+        const w = k[k.winner];
+        if (w.teams.some((c) => side.teams.includes(c))) { seeds[i] = winnerSeed(k); used.add(ki); }
+      });
+    });
+    // An alliance with no earlier match came through on a bye from the side of the tree that has no match: its seed is the best one there.
+    const open = [0, 1].filter((ki) => !used.has(ki) && !kids[ki]).map((ki) => Math.min(...present(subtreeSeeds(childRound, 2 * s.instance - 1 + ki)), Infinity));
+    const byes = [0, 1].filter((i) => seeds[i] == null);
+    if (byes.length === 2 && open.length === 2) { const [lo, hi] = [...open].sort((x, y) => x - y); seeds[0] = lo; seeds[1] = hi; } // red is the better seed
+    else if (byes.length === 1 && open.length >= 1) seeds[byes[0]] = open[0];
+    s.seedA = seeds[0] != null && Number.isFinite(seeds[0]) ? seeds[0] : null;
+    s.seedB = seeds[1] != null && Number.isFinite(seeds[1]) ? seeds[1] : null;
+  }
 }
 
 export function buildBracket(matches: EventMatch[]): Bracket | null {

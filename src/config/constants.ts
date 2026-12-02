@@ -34,6 +34,12 @@ export const POLL_CSV_MS = 120_000;
 
 /** A scheduled match that is still unplayed this many days after its time is hidden from a team's profile. */
 export const STALE_UNPLAYED_DAYS = 3;
+/**
+ * Only Worlds-qualifying events (state and regional championships, signature events) and the World Championship play a best-of-three final.
+ * Every other event has a single final match. This is tested against the event's level and name; if more than one final match was
+ * actually played, the final is treated as best of three whatever this says.
+ */
+export const BEST_OF_THREE_FINALS_PATTERN = /world|national|regional|state|signature|championship/i;
 export const PROVISIONAL_MATCHES = 5;
 export const ALLIANCE_SIZE = 2; // 1 to 3
 export const COMPARE_MAX = 4;
@@ -68,11 +74,19 @@ export const TIERS = [
 /** Badge outline steps (neutral, mid, pink). */
 export const BADGE_STEPS = [55, 85];
 
-// Strength chips: share of teams that counts as "top"
-export const STRENGTH_CODING_TOP = 0.15;
-export const STRENGTH_DRIVING_TOP = 0.15;
-export const STRENGTH_DPR_TOP = 0.1;
-export const STRENGTH_OPR_TOP = 0.1;
+// Team tickers ("Good driver", "High scoring"...). Each is "top X%" of a group; edit the shares here.
+export const STRENGTH_CODING_TOP = 0.2; // coding score, among teams with a solo score
+export const STRENGTH_DRIVING_TOP = 0.2; // driving score, among teams with a solo score
+export const STRENGTH_ROUNDED_TOP = 0.3; // both coding and driving inside this share
+export const STRENGTH_OPR_TOP = 0.15; // OPR, among ranked teams
+export const STRENGTH_DPR_TOP = 0.15; // DPR (lower is better), among ranked teams
+export const STRENGTH_CCWM_TOP = 0.1; // CCWM, among ranked teams
+export const STRENGTH_WINRATE_TOP = 0.1; // win rate, among teams with at least STRENGTH_WINRATE_MIN_MATCHES matches
+export const STRENGTH_WINRATE_MIN_MATCHES = 12;
+export const STRENGTH_VETERAN_TOP = 0.1; // most matches played, among ranked teams
+export const STREAK_MATCHES = 5; // "Hot streak": this many wins in a row, most recent first
+export const IMPROVING_MATCHES = 8; // "Improving": Elo gained over this many most recent matches...
+export const IMPROVING_ELO = 40; // ...is at least this much
 
 /** Similar teams compare the four rating parts. A part one team has and the other lacks counts as this many points apart. */
 export const SIMILAR_MISSING_PART_PENALTY = 25;

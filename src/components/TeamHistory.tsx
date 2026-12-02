@@ -5,7 +5,10 @@ import { STALE_UNPLAYED_DAYS } from '../config/constants';
 import { COPY } from '../config/copy';
 import type { SimilarTeam } from '../data/derive';
 import type { EventDetail, Team, TeamDetail, UpcomingEvent } from '../data/types';
-import { matchDeltas } from '../data/teamEvents';
+import { alliancesOf, matchDeltas } from '../data/teamEvents';
+import { useData } from '../data/DataContext';
+import { projectMatch } from '../data/projection';
+import { ProjectionLine, ProjectionMissing, ProjectionToggle, useProjectionsOn } from './Projection';
 import { fmtMatchTime, fmtRange } from '../lib/format';
 import { fmtDateTime, nf } from '../lib/format';
 import { LineChart } from './charts';
@@ -62,7 +65,7 @@ const ROUND_NAME: Record<number, string> = { 2: 'Qualification', 6: 'Round of 16
 function Alliance({ label, codes, deltas, self }: { label: string; codes: string[]; deltas: Record<string, number>; self?: string }) {
   return (
     <div className="ally"><span className="muted">{label}</span>
-      <span className="ally-teams">{codes.map((c) => <span key={c} className="mono"><TeamLink code={c}>{c}</TeamLink><Delta v={deltas[c]} /></span>)}{self && <span className="mono"><b>{self}</b></span>}</span>
+      <span className="ally-teams">{codes.map((c) => <span key={c} className="mono">{c === self ? <b>{c}</b> : <TeamLink code={c}>{c}</TeamLink>}<Delta v={deltas[c]} /></span>)}</span>
     </div>
   );
 }
@@ -87,6 +90,7 @@ export function MatchHistory({ detail, team, files }: { detail: TeamDetail | nul
       <div className="filters">
         <select className="select" aria-label="Filter by event" value={ev} onChange={(e) => setEv(e.target.value)}><option value="">All events</option>{detail.events.map((e) => <option key={e.eventId} value={e.eventId}>{e.name}</option>)}</select>
         {rounds.length > 0 && <select className="select" aria-label="Filter by round" value={round} onChange={(e) => setRound(e.target.value)}><option value="">All rounds</option>{rounds.map((r) => <option key={r} value={r}>{ROUND_NAME[r] ?? `Round ${r}`}</option>)}</select>}
+        {upcoming.length > 0 && <ProjectionToggle />}
         <span className="muted">{playedAll.length} played, {w}-{l}-{t}{upcoming.length ? `, ${upcoming.length} scheduled` : ''}</span>
         {net != null && <span className="muted">Net Elo <Delta v={net} /></span>}
       </div>
@@ -99,7 +103,11 @@ export function MatchHistory({ detail, team, files }: { detail: TeamDetail | nul
 function MatchRow({ m, team, files }: { m: Match; team: Team; files: Map<string, EventDetail> | null }) {
   const res = resultOf(m);
   const d = matchDeltas(m, team.team, files);
-  const mine = [team.team, ...m.partners];
+  const sides = alliancesOf(m, team.team, files);
+  const mine = sides.mine;
+  const { core } = useData();
+  const showProj = useProjectionsOn() && !m.scored && !!core;
+  const proj = showProj ? projectMatch(core!, m.color === 'blue' ? sides.theirs : mine, m.color === 'blue' ? mine : sides.theirs) : null;
   return (
     <div className="mrow">
       <div className="mrow-info">
@@ -108,26 +116,27 @@ function MatchRow({ m, team, files }: { m: Match; team: Team; files: Map<string,
         <span className="muted" style={{ fontSize: 12 }} title={m.timeEstimated ? 'Estimated time' : undefined}>{fmtMatchTime(m.scheduled, m.timeEstimated)}</span>
       </div>
       <div className="mrow-teams">
-        <Alliance label={m.color === 'blue' ? 'Blue alliance' : 'Red alliance'} codes={m.partners} deltas={d} self={team.team} />
-        <Alliance label="Opponents" codes={m.opponents} deltas={d} />
+        <Alliance label={m.color === 'blue' ? 'Blue alliance' : 'Red alliance'} codes={sides.mine} deltas={d} self={team.team} />
+        <Alliance label="Opponents" codes={sides.theirs} deltas={d} />
       </div>
       <div className="mrow-score">
         <span className={`chip ${!m.scored ? 'warn' : res === 'Win' ? 'ok' : res === 'Loss' ? '' : 'on'}`}>{m.scored ? res : 'Scheduled'}{m.sitting && <Surrogate />}</span>
         {m.scored ? <span className="num">{nf(m.scoreFor)} to {nf(m.scoreAgainst)}</span>
-          : <>{m.field && <span className="muted">{m.field}</span>}{FEATURES.predictor && <Link className="btn sm" to={`/predict?red=${(m.color === 'blue' ? m.opponents : mine).join(',')}&blue=${(m.color === 'blue' ? mine : m.opponents).join(',')}`}>Predict</Link>}</>}
+          : <>{m.field && <span className="muted">{m.field}</span>}{FEATURES.predictor && <Link className="btn sm" to={`/predict?red=${(m.color === 'blue' ? sides.theirs : mine).join(',')}&blue=${(m.color === 'blue' ? mine : sides.theirs).join(',')}`}>Predict</Link>}</>}
       </div>
+      {showProj && <div style={{ gridColumn: '1 / -1' }}>{proj ? <ProjectionLine p={proj} mine={m.color === 'blue' ? 'blue' : 'red'} /> : <ProjectionMissing />}</div>}
       <div className="mrow-delta"><Delta v={m.eloDelta ?? d[team.team]} size="lg" />{(m.eloDelta ?? d[team.team]) != null && <span className="muted" style={{ fontSize: 11.5 }}>Elo{m.eloAfter != null ? `, now ${nf(m.eloAfter)}` : ''}</span>}</div>
     </div>
   );
 }
 
 /** Upcoming events and scheduled matches for the Overview tab. Renders nothing when there are none. */
-export function UpcomingCard({ events, detail, team, loading }: { events: UpcomingEvent[]; detail: TeamDetail | null; team: Team; loading: boolean }) {
+export function UpcomingCard({ events, detail, team, loading, files }: { events: UpcomingEvent[]; detail: TeamDetail | null; team: Team; loading: boolean; files: Map<string, EventDetail> | null }) {
   const matches = (detail ? detail.matches : []).filter((m) => !m.scored && !isStaleUnplayed(m)).sort(detail ? playOrder(detail) : () => 0).slice(0, 6);
   if (!events.length && !matches.length) return loading ? null : null;
   return (
     <div className="card" style={{ marginBottom: 14 }}>
-      <h3 style={{ marginBottom: 8 }}>{COPY.upcomingTitle}</h3>
+      <div className="row wrap" style={{ marginBottom: 8 }}><h3>{COPY.upcomingTitle}</h3><span className="spacer" />{matches.length > 0 && <ProjectionToggle />}</div>
       {events.length > 0 && (
         <div className="stack" style={{ gap: 6, marginBottom: matches.length ? 12 : 0 }}>
           {events.map((e) => (
@@ -139,7 +148,7 @@ export function UpcomingCard({ events, detail, team, loading }: { events: Upcomi
           ))}
         </div>
       )}
-      {matches.length > 0 && <div className="mlist">{matches.map((m, i) => <MatchRow key={`${m.eventId}-${m.matchLabel}-${i}`} m={m} team={team} files={null} />)}</div>}
+      {matches.length > 0 && <div className="mlist">{matches.map((m, i) => <MatchRow key={`${m.eventId}-${m.matchLabel}-${i}`} m={m} team={team} files={files} />)}</div>}
     </div>
   );
 }

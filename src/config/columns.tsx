@@ -9,7 +9,7 @@ import type { Team } from '../data/types';
 import { nf, pct, record } from '../lib/format';
 
 export type Preset = 'basic' | 'advanced' | 'all';
-export interface ColCtx { core: Core; rankMap: Map<string, number>; rankLabel: string; selected: Set<string>; toggle: (code: string) => void }
+export interface ColCtx { core: Core; rankMap: Map<string, number>; rankLabel: string; selected: Set<string>; toggle: (code: string) => void; /** Show the raw (unadjusted) Elo in small text under the Elo number. */ showRaw: boolean }
 
 export interface RatingsCol {
   key: string;
@@ -29,6 +29,8 @@ export interface RatingsCol {
   csvLabel?: string;
   presets: Preset[]; // 'all' always includes every column
   mobileHidden?: boolean;
+  /** Not a column: a switch. Raw Elo is drawn as small text under the Elo number instead of taking a column of its own. */
+  virtual?: boolean;
 }
 
 const dash = '\u2014';
@@ -53,19 +55,19 @@ export const RATINGS_COLS: RatingsCol[] = [
   { key: 'grade', label: 'Grade', width: 56, fixed: true, defaultDir: 'asc', sort: (t) => t.grade, presets: B, cell: (t) => <GradeChip grade={t.grade} />, csv: (t) => t.grade ?? '' },
   { key: 'value', label: VALUE_LABEL, tip: COPY.valueTip, width: 96, align: 'right', metric: 'value', sort: (t) => t.value, presets: B, cell: (t) => <ValueBadge value={t.value} />, csv: (t) => t.value ?? '' },
   { key: 'ts', label: 'TrueSkill', tip: COPY.tsTip, width: 72, align: 'right', metric: 'ts', sort: (t) => t.tsRating, presets: B, cell: (t) => <span className="num">{nf(t.tsRating, 1)}</span>, csv: (t) => t.tsRating ?? '' },
-  { key: 'elo', label: 'Elo', tip: COPY.eloTip, width: 66, align: 'right', metric: 'elo', sort: (t) => t.adjRating, presets: B, cell: (t) => <span className="num muted">{nf(t.adjRating)}</span>, csv: (t) => t.adjRating ?? '' },
+  { key: 'elo', label: 'Elo', tip: COPY.eloTip, width: 66, align: 'right', metric: 'elo', sort: (t) => t.adjRating, presets: B, cell: (t, _i, c) => (c.showRaw ? <span className="num muted">{nf(t.adjRating)}<span style={{ display: 'block', fontSize: 11, opacity: 0.8 }} title="Raw Elo, before the adjustment that pulls teams with few matches toward the middle">raw {nf(t.rating)}</span></span> : <span className="num muted">{nf(t.adjRating)}</span>), csv: (t) => t.adjRating ?? '' },
   { key: 'record', label: 'W-L-T', width: 80, align: 'right', sort: (t) => (t.matches ? t.wins : null), presets: B, cell: (t) => <span className="rec">{record(t.wins, t.losses, t.ties)}</span>, csv: (t) => record(t.wins, t.losses, t.ties) },
   { key: 'winPct', label: 'Win%', tip: COPY.winTip, width: 56, fixed: true, align: 'right', sort: (t) => t.winPct, presets: B, cell: (t) => <span className="num">{pct(t.winPct)}</span>, csv: (t) => (t.winPct == null ? '' : Math.round(t.winPct * 100)) },
-  { key: 'events', label: 'Events', width: 60, fixed: true, align: 'right', sort: (t) => t.events, presets: B, cell: (t) => <span className="num">{t.events}</span>, csv: (t) => t.events },
-  { key: 'matches', label: 'Matches', width: 64, fixed: true, align: 'right', sort: (t) => t.matches, presets: B, cell: (t) => <span className="num">{t.matches}</span>, csv: (t) => t.matches },
+  { key: 'events', label: 'Events', width: 60, fixed: true, align: 'right', sort: (t) => t.events, presets: ['all'], cell: (t) => <span className="num">{t.events}</span>, csv: (t) => t.events },
+  { key: 'matches', label: 'Matches', width: 64, fixed: true, align: 'right', sort: (t) => t.matches, presets: ['all'], cell: (t) => <span className="num">{t.matches}</span>, csv: (t) => t.matches },
   { key: 'opr', label: 'OPR', tip: COPY.oprTip, width: 66, align: 'right', metric: 'opr', sort: (t) => t.oprAvg, presets: A, cell: (t) => <span className="num">{nf(t.oprAvg)}</span>, csv: (t) => t.oprAvg ?? '' },
   { key: 'dpr', label: 'DPR', tip: COPY.dprTip, width: 66, align: 'right', metric: 'dpr', defaultDir: 'asc', sort: (t) => t.dprAvg, presets: A, cell: (t) => <span className="num">{nf(t.dprAvg)}</span>, csv: (t) => t.dprAvg ?? '' },
   { key: 'ccwm', label: 'CCWM', tip: COPY.ccwmTip, width: 70, align: 'right', metric: 'ccwm', sort: (t) => t.ccwmAvg, presets: A, cell: (t) => <span className="num">{nf(t.ccwmAvg)}</span>, csv: (t) => t.ccwmAvg ?? '' },
   { key: 'solo', label: 'Solo combined', width: 84, align: 'right', sort: (t) => t.score, presets: A, cell: (t) => (t.score != null ? <span className="num">{t.score}<span className="muted" style={{ display: 'block', fontSize: 11.5 }}>{t.coding} coding, {t.driving} driving</span></span> : <span className="num">{dash}</span>), csv: (t) => t.score ?? '' },
-  { key: 'rawElo', label: 'Raw Elo', width: 76, align: 'right', sort: (t) => t.rating, presets: A, cell: (t) => <span className="num muted">{nf(t.rating)}</span>, csv: (t) => t.rating ?? '' },
+    { key: 'rawElo', label: 'Raw Elo (under Elo)', width: 0, virtual: true, sort: undefined, presets: ['all'], cell: () => null, csv: (t) => t.rating ?? '', csvLabel: 'Raw Elo' },
 ];
 
-export const viewCols = RATINGS_COLS.filter((c) => c.width > 0);
+export const viewCols = RATINGS_COLS.filter((c) => c.width > 0 && !c.virtual);
 export const colLabel = (c: RatingsCol, ctx: ColCtx) => (typeof c.label === 'function' ? c.label(ctx) : c.label);
 
 export function colsForPreset(preset: string, custom: string[] | null): RatingsCol[] {
@@ -73,6 +75,8 @@ export function colsForPreset(preset: string, custom: string[] | null): RatingsC
   if (preset === 'all') return viewCols;
   return viewCols.filter((c) => c.presets.includes(preset as Preset));
 }
+/** Raw Elo shows under the Elo number in the All preset, or when ticked in the Columns menu. */
+export const showRawElo = (preset: string, custom: string[] | null) => preset === 'all' || (preset === 'custom' && !!custom?.includes('rawElo'));
 
 export function compareRows(rows: Team[], key: string, dir: 'asc' | 'desc'): Team[] {
   const col = RATINGS_COLS.find((c) => c.key === key) ?? RATINGS_COLS.find((c) => c.key === 'ts')!;

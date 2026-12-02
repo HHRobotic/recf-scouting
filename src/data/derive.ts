@@ -1,5 +1,5 @@
 // Everything computed from the loaded data. No raw column names here, only typed objects.
-import { SIMILAR_COUNT, SIMILAR_MISSING_PART_PENALTY, BADGE_STEPS, STRENGTH_CODING_TOP, STRENGTH_DPR_TOP, STRENGTH_DRIVING_TOP, STRENGTH_OPR_TOP, TIERS } from '../config/constants';
+import { BADGE_STEPS, IMPROVING_ELO, IMPROVING_MATCHES, SIMILAR_COUNT, SIMILAR_MISSING_PART_PENALTY, STREAK_MATCHES, STRENGTH_CCWM_TOP, STRENGTH_CODING_TOP, STRENGTH_DPR_TOP, STRENGTH_DRIVING_TOP, STRENGTH_OPR_TOP, STRENGTH_ROUNDED_TOP, STRENGTH_VETERAN_TOP, STRENGTH_WINRATE_MIN_MATCHES, STRENGTH_WINRATE_TOP, TIERS } from '../config/constants';
 import { METRIC_BY_KEY, type MetricKey } from '../config/metrics';
 import type { SoloRow, Team } from './types';
 
@@ -102,26 +102,43 @@ export function confidenceDots(t: Team): 1 | 2 | 3 {
   return s < 2.6 ? 3 : s < 3.6 ? 2 : 1;
 }
 
-export interface Strength { label: string; pct: number; hint: string }
-export function strengths(core: Core, t: Team): Strength[] {
+export interface Strength { label: string; pct: number | null; hint: string }
+/** One recent match for the streak and trend tickers: did the team win, and how much Elo did it gain. Newest first. */
+export interface RecentMatch { win: boolean; eloDelta: number | null }
+
+/** Share of `values` strictly better than v (0 = best). */
+const shareAhead = (values: number[], v: number, lowerIsBetter = false) => (values.length ? values.filter((x) => (lowerIsBetter ? x < v : x > v)).length / values.length : 1);
+const pctOf = (share: number) => Math.max(1, Math.ceil(share * 100));
+
+/** Tickers for a team, each backed by a definite stat. Detail-based ones (streak, trend) appear only when match history is passed in. */
+export function strengths(core: Core, t: Team, recent?: RecentMatch[]): Strength[] {
   const out: Strength[] = [];
-  const soloRows = core.solo;
   const s = core.soloByCode.get(keyOf(t.team));
-  if (s && soloRows.length) {
-    const topShare = (get: (r: SoloRow) => number, v: number) => soloRows.filter((r) => get(r) > v).length / soloRows.length;
-    const c = topShare((r) => r.coding, s.coding);
-    if (s.coding > 0 && c <= STRENGTH_CODING_TOP) out.push({ label: 'Strong coder', pct: Math.max(1, Math.ceil(c * 100)), hint: 'coding score among solo teams' });
-    const d = topShare((r) => r.driving, s.driving);
-    if (s.driving > 0 && d <= STRENGTH_DRIVING_TOP) out.push({ label: 'Strong driver', pct: Math.max(1, Math.ceil(d * 100)), hint: 'driving score among solo teams' });
+  if (s && core.solo.length) {
+    const codingShare = shareAhead(core.solo.map((r) => r.coding), s.coding), drivingShare = shareAhead(core.solo.map((r) => r.driving), s.driving);
+    if (s.coding > 0 && codingShare <= STRENGTH_CODING_TOP) out.push({ label: 'Good coder', pct: pctOf(codingShare), hint: 'coding score among solo teams' });
+    if (s.driving > 0 && drivingShare <= STRENGTH_DRIVING_TOP) out.push({ label: 'Good driver', pct: pctOf(drivingShare), hint: 'driving score among solo teams' });
+    if (s.coding > 0 && s.driving > 0 && codingShare <= STRENGTH_ROUNDED_TOP && drivingShare <= STRENGTH_ROUNDED_TOP && !(codingShare <= STRENGTH_CODING_TOP && drivingShare <= STRENGTH_DRIVING_TOP)) {
+      out.push({ label: 'Well rounded', pct: pctOf(Math.max(codingShare, drivingShare)), hint: 'both coding and driving scores among solo teams' });
+    }
   }
   const ranked = core.teams.filter((x) => !x.provisional);
-  if (!t.provisional && t.dprAvg != null) {
-    const share = ranked.filter((x) => x.dprAvg != null && x.dprAvg < t.dprAvg!).length / ranked.filter((x) => x.dprAvg != null).length;
-    if (share <= STRENGTH_DPR_TOP) out.push({ label: 'Lockdown defense', pct: Math.max(1, Math.ceil(share * 100)), hint: 'DPR among ranked teams' });
+  const have = (f: (x: Team) => number | null) => ranked.map(f).filter((v): v is number => v != null);
+  if (!t.provisional) {
+    if (t.oprAvg != null) { const sh = shareAhead(have((x) => x.oprAvg), t.oprAvg); if (sh <= STRENGTH_OPR_TOP) out.push({ label: 'High scoring', pct: pctOf(sh), hint: 'OPR among ranked teams' }); }
+    if (t.dprAvg != null) { const sh = shareAhead(have((x) => x.dprAvg), t.dprAvg, true); if (sh <= STRENGTH_DPR_TOP) out.push({ label: 'Lockdown defense', pct: pctOf(sh), hint: 'DPR among ranked teams' }); }
+    if (t.ccwmAvg != null) { const sh = shareAhead(have((x) => x.ccwmAvg), t.ccwmAvg); if (sh <= STRENGTH_CCWM_TOP) out.push({ label: 'Big margins', pct: pctOf(sh), hint: 'CCWM among ranked teams' }); }
+    if (t.winPct != null && t.matches >= STRENGTH_WINRATE_MIN_MATCHES) {
+      const pool = ranked.filter((x) => x.winPct != null && x.matches >= STRENGTH_WINRATE_MIN_MATCHES).map((x) => x.winPct!);
+      const sh = shareAhead(pool, t.winPct); if (sh <= STRENGTH_WINRATE_TOP) out.push({ label: 'Rarely loses', pct: pctOf(sh), hint: `win rate among teams with ${STRENGTH_WINRATE_MIN_MATCHES}+ matches` });
+    }
+    const sh = shareAhead(have((x) => x.matches), t.matches); if (sh <= STRENGTH_VETERAN_TOP && t.matches >= 30) out.push({ label: 'Veteran', pct: pctOf(sh), hint: 'matches played among ranked teams' });
   }
-  if (!t.provisional && t.oprAvg != null) {
-    const share = ranked.filter((x) => x.oprAvg != null && x.oprAvg > t.oprAvg!).length / ranked.filter((x) => x.oprAvg != null).length;
-    if (share <= STRENGTH_OPR_TOP) out.push({ label: 'High scoring', pct: Math.max(1, Math.ceil(share * 100)), hint: 'OPR among ranked teams' });
+  if (recent && recent.length >= STREAK_MATCHES && recent.slice(0, STREAK_MATCHES).every((m) => m.win)) out.push({ label: 'Hot streak', pct: null, hint: `won the last ${STREAK_MATCHES} matches` });
+  if (recent) {
+    const last = recent.slice(0, IMPROVING_MATCHES);
+    const gained = last.reduce((a, m) => a + (m.eloDelta ?? 0), 0);
+    if (last.length >= IMPROVING_MATCHES && last.some((m) => m.eloDelta != null) && gained >= IMPROVING_ELO) out.push({ label: 'Improving', pct: null, hint: `gained ${Math.round(gained)} Elo over the last ${IMPROVING_MATCHES} matches` });
   }
   return out;
 }

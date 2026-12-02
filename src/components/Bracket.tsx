@@ -10,10 +10,11 @@ const CARD_MIN = 188, CARD_MAX = 360, GAP_MIN = 40, H = 70, ROW = 88, HEAD = 30;
 const teamList = (codes: string[], sur: string[], watch: string[]) =>
   codes.map((c) => <span key={c}><TeamLink code={c} className={watch.includes(c) ? 'watched' : ''}>{c}</TeamLink>{sur.includes(c) && <Surrogate />}</span>);
 
-function Side({ al, win, watch, multi }: { al: BAlliance; win: boolean; watch: string[]; multi: boolean }) {
+function Side({ al, win, watch, multi, seed }: { al: BAlliance; win: boolean; watch: string[]; multi: boolean; seed: number | null }) {
   return (
     <div className={`bk-side ${al.side} ${win ? 'win' : ''}`}>
       <span className="bk-c" aria-label={al.side === 'red' ? 'Red' : 'Blue'}>{al.side === 'red' ? 'R' : 'B'}</span>
+      {seed != null && <span className="bk-seed" title={`Seed ${seed}`}>{seed}</span>}
       <span className="bk-teams">{teamList(al.teams, al.surrogates, watch)}</span>
       <span className="bk-score num" title={al.points.join(', ')}>{multi ? al.wins : al.points[0] ?? '\u2014'}</span>
     </div>
@@ -29,8 +30,8 @@ function Card({ s, x, y, w, watch, onOpen }: { s: BSeries; x: number; y: number;
         {s.label}
         {multi && <button type="button" className="bk-more" onClick={(e) => { e.stopPropagation(); onOpen(); }} aria-label={`Show all ${s.games} matches for ${s.label}`}>{s.games} matches{s.ties ? `, ${s.ties} tie${s.ties > 1 ? 's' : ''}` : ''}</button>}
       </span>
-      <Side al={s.a} win={s.winner === 'a'} watch={watch} multi={multi} />
-      <Side al={s.b} win={s.winner === 'b'} watch={watch} multi={multi} />
+      <Side al={s.a} win={s.winner === 'a'} watch={watch} multi={multi} seed={s.seedA} />
+      <Side al={s.b} win={s.winner === 'b'} watch={watch} multi={multi} seed={s.seedB} />
     </div>
   );
 }
@@ -120,7 +121,7 @@ export function Bracket({ matches }: { matches: EventMatch[] }) {
         {ghosts.map((g) => (
           <div key={g.id} className="bk-card bye" style={{ left: px(g.col), top: py(g.row), width: cardW, height: H }}>
             <span className="bk-label">Bye</span>
-            <span className="bk-teams">{teamList(g.teams, [], watch)}</span>
+            <span className="bk-teams">{(() => { const sd = nodeById.get(g.toNode)!.series; const seed = g.slot === 0 ? sd.seedA : sd.seedB; return <>{seed != null && <span className="bk-seed" title={`Seed ${seed}`}>{seed}</span>}{teamList(g.teams, [], watch)}</>; })()}</span>
           </div>
         ))}
         {nodes.map((nd) => <Card key={nd.id} s={nd.series} x={px(nd.col)} y={py(nd.row)} w={cardW} watch={watch} onOpen={() => setOpen(nd.series)} />)}

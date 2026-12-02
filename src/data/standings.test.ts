@@ -8,7 +8,7 @@ const M = (round: number, red: string[], rs: number, blue: string[], bs: number,
   division: o.div ?? '1', timeEstimated: false, id: String(++id), name: '', round, instance: 1, matchnum: id, scheduled: null, field: null, scored: o.scored ?? true,
   red: { score: rs, teams: red.map((c) => T(c, o.elo ?? null, o.sitting?.includes(c))) }, blue: { score: bs, teams: blue.map((c) => T(c, o.elo != null ? -o.elo : null, o.sitting?.includes(c))) },
 });
-const ev = (matchList: EventMatch[]) => ({ matchList } as unknown as EventDetail);
+const ev = (matchList: EventMatch[], rankings: { division?: string; rank: number | null; team: string }[] = []) => ({ matchList, rankings: rankings.map((r) => ({ division: '1', ...r })) } as unknown as EventDetail);
 
 describe('event standings', () => {
   const s = computeStandings(ev([
@@ -47,4 +47,23 @@ describe('event standings', () => {
     expect(r.filter((x) => x.rank === 1).map((x) => x.team).sort()).toEqual(['A', 'C']);
   });
   it('Elo stays null when no changes are published', () => { expect(computeStandings(ev([M(2, ['A'], 1, ['B'], 0)]))[0].elo).toBeNull(); });
+});
+
+describe('official ranks', () => {
+  const games = [M(2, ['A'], 50, ['B'], 30), M(2, ['A'], 40, ['C'], 40), M(2, ['B'], 70, ['C'], 20)];
+  it('the official rank decides order and number, while WP and SP are still calculated', () => {
+    const r = computeStandings(ev(games, [{ rank: 1, team: 'C' }, { rank: 2, team: 'A' }, { rank: 3, team: 'B' }]));
+    expect(r.map((x) => [x.team, x.rank])).toEqual([['C', 1], ['A', 2], ['B', 3]]);
+    const a = r.find((x) => x.team === 'A')!;
+    expect(a.wp).toBeCloseTo(1.5); expect(a.sp).toBeCloseTo(35); expect(a.official).toBe(true); expect(a.of).toBe(3);
+  });
+  it('without official ranks it falls back to WP then SP', () => {
+    const r = computeStandings(ev(games));
+    expect(r.map((x) => x.team)).toEqual(['A', 'B', 'C']); expect(r.every((x) => !x.official)).toBe(true);
+  });
+  it('a team missing from the rankings is placed after the ranked teams', () => {
+    const r = computeStandings(ev(games, [{ rank: 1, team: 'C' }, { rank: 2, team: 'B' }]));
+    expect(r.map((x) => x.team)).toEqual(['C', 'B', 'A']); expect(r[2].official).toBe(false);
+  });
+  it('a rank of null is ignored', () => { expect(computeStandings(ev(games, [{ rank: null, team: 'C' }])).every((x) => !x.official)).toBe(true); });
 });

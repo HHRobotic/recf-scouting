@@ -65,10 +65,10 @@ export function Predict() {
         {pred?.score && (
           <div style={{ marginTop: 18 }}>
             <h3>Estimated score <InfoTip text={COPY.predictScore} label="About the score estimate" /></h3>
-            <div className="row" style={{ gap: 18, marginTop: 6 }}>
-              <span><span className="muted">Red</span> <b className="num" style={{ fontSize: 26, color: 'var(--side-red)' }}>{Math.round(pred.score.red)}</b></span>
-              <span className="muted">to</span>
-              <span><span className="muted">Blue</span> <b className="num" style={{ fontSize: 26, color: 'var(--side-blue)' }}>{Math.round(pred.score.blue)}</b></span>
+            <div className="scorebox" role="img" aria-label={`Estimated score: Red ${Math.round(pred.score.red)}, Blue ${Math.round(pred.score.blue)}`}>
+              <div className="sb red"><span className="sb-l">Red</span><span className="sb-n num">{Math.round(pred.score.red)}</span></div>
+              <span className="sb-to muted">to</span>
+              <div className="sb blue"><span className="sb-l">Blue</span><span className="sb-n num">{Math.round(pred.score.blue)}</span></div>
             </div>
           </div>
         )}

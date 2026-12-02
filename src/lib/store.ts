@@ -30,7 +30,7 @@ export const themeStore = createStore<ThemeChoice>('scout.theme', 'system');
 export const watchStore = createStore<string[]>('scout.watchlist', []);
 export const notesStore = createStore<Record<string, string>>('scout.notes', {});
 export const recentStore = createStore<string[]>('scout.recent', []);
-export interface Prefs { region: string; grade: string; preset: string; cols: string[] | null; compact: boolean }
+export interface Prefs { region: string; grade: string; preset: string; cols: string[] | null; compact: boolean; /** Show win chance and score projections on unplayed matches. On unless false. */ projections?: boolean }
 export const prefsStore = createStore<Prefs>('scouting.prefs', { region: '', grade: '', preset: 'basic', cols: null, compact: true });
 
 export const toggleWatch = (code: string) =>

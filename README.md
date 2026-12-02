@@ -23,6 +23,10 @@ Everything is fetched **in the browser at runtime** from the data repo, never bu
 
 To read from somewhere else, set `VITE_CSV_BASE_URL` at build time (see `.env.example`).
 
+## Pages
+
+Ratings, Solo, Teams, Events (standings, matches, playoff bracket, alliances with title chances, teams), Stats, Compare, Predict, Watchlist.
+
 ## Phones
 
 Ratings and Solo show cards only (a wide table is hard to read on a phone). The Events list, Event standings and teams, and the Watchlist are cards too. Compare, Predict and the small tables stay tables and scroll sideways at a readable width.

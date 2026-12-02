@@ -9,6 +9,7 @@ const P: Record<string, string> = {
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   scale: 'M12 3v18M5 7h14M5 7l-3 7a4 4 0 006 0L5 7zM19 7l-3 7a4 4 0 006 0l-3-7z',
   compare: 'M4 5h7v14H4zM13 5h7v14h-7z',
+  chart: 'M3 3v18h18M7 15l4-4 3 3 5-6',
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5',
   star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
@@ -120,6 +121,21 @@ export function ErrorState({ onRetry, detail }: { onRetry: () => void; detail?: 
       <span>{COPY.errorHint}</span>
       {detail && <span className="muted mono" style={{ fontSize: 12 }}>{detail}</span>}
     </EmptyState>
+  );
+}
+
+/** Table header cell used by every plain table. Same rule everywhere: text columns left, number columns right, and the arrow and info icon hang off the far side. */
+export function Th({ children, right, info, sort }: { children: string; right?: boolean; info?: string; sort?: { active: boolean; dir: 'asc' | 'desc'; onClick: () => void } }) {
+  const words = children.split(/\s+/).filter(Boolean);
+  const last = words.pop() ?? '';
+  const press = sort ? { role: 'button' as const, tabIndex: 0, onClick: sort.onClick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort.onClick(); } } } : {};
+  return (
+    <th className={right ? 'r' : ''} aria-sort={sort?.active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <span className={`hd ${sort ? 'sortable' : ''}`} {...press}>
+        {words.length > 0 && <>{words.join(' ')} </>}
+        <span className="tail">{last}{sort?.active && <span className="arrow" aria-hidden="true">{sort.dir === 'asc' ? '\u25B2' : '\u25BC'}</span>}{info && <InfoTip text={info} label={`About ${children}`} />}</span>
+      </span>
+    </th>
   );
 }
 

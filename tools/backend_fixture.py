@@ -54,29 +54,34 @@ def build():
             out.append(mk(eid, div, start + timedelta(minutes=8 * i), f"Q{i + 1}", 2, 1, i + 1, t[:2], t[2:]))
         return out
 
-    def bracket(eid, div, start, al, first_round):
-        out, t = [], start + timedelta(hours=5)
-        order = [[1, 16], [8, 9], [5, 12], [4, 13], [3, 14], [6, 11], [7, 10], [2, 15]] if first_round == 6 else [[1, 8], [4, 5], [3, 6], [2, 7]]
-        tag = {6: "R16", 3: "QF", 4: "SF", 5: "F"}
-        rd, cur, inst = first_round, [], 1
-        for a, b in order:
-            if a <= len(al) and b <= len(al):
-                n, j, rw = mk(eid, div, t, f"{tag[rd]} {inst}-1", rd, inst, 1, al[a - 1], al[b - 1]); out.append((n, j, rw)); inst += 1; t += timedelta(minutes=9)
-                cur.append(al[a - 1] if rw else al[b - 1])
-            else:
-                cur.append(al[a - 1] if a <= len(al) else al[b - 1])
-        nxt = {6: 3, 3: 4, 4: 5}
-        while len(cur) > 1:
-            rd = nxt[rd]; new = []
-            for i in range(0, len(cur), 2):
-                red, blue = cur[i], cur[i + 1]; w = [0, 0]
-                for g in range(1, (3 if rd == 5 else 1) + 1):
-                    r2, b2 = (red, blue) if g % 2 else (blue, red)
-                    n, j, rw = mk(eid, div, t, f"{tag[rd]} {i // 2 + 1}-{g}", rd, i // 2 + 1, g, r2, b2); out.append((n, j, rw)); t += timedelta(minutes=9)
-                    w[0 if (r2 if rw else b2) == red else 1] += 1
-                    if rd == 5 and max(w) == 2: break
-                new.append(red if w[0] >= w[1] else blue)
-            cur = new
+    PAIRS = [(1, 16), (8, 9), (4, 13), (5, 12), (2, 15), (7, 10), (3, 14), (6, 11)]   # R16 slot k: better seed first
+    TAG = {6: "R16", 3: "QF", 4: "SF", 5: "F"}
+    CHILD = {3: 6, 4: 3, 5: 4}
+
+    def bracket(eid, div, start, al, first_round=None):
+        """Single elimination with the official numbering: R16 slot k is PAIRS[k-1], QF j takes R16 2j-1 and 2j, and so on.
+        al[i] is seed i+1. Seeds that do not exist never appear, so the better seed of a pair gets a bye."""
+        n = len(al)
+        out, t = [], [start + timedelta(hours=5)]
+        def play(rd, inst, hi, lo):
+            red, blue = al[hi - 1], al[lo - 1]          # red is always the better seed
+            w = [0, 0]; res = None
+            for g in range(1, (3 if rd == 5 else 1) + 1):
+                r2, b2 = (red, blue) if g % 2 else (blue, red)
+                nrm, jm, rw = mk(eid, div, t[0], f"{TAG[rd]} {inst}-{g}", rd, inst, g, r2, b2, wins=None); out.append((nrm, jm, rw)); t[0] += timedelta(minutes=9)
+                winner = r2 if rw else b2
+                w[0 if winner == red else 1] += 1
+                if rd == 5 and max(w) == 2: break
+            return hi if w[0] >= w[1] else lo
+        def node(rd, inst):
+            if rd == 6:
+                pr = [x for x in PAIRS[inst - 1] if x <= n]
+                if len(pr) == 2: return play(6, inst, pr[0], pr[1])
+                return pr[0] if pr else None
+            left, right = node(CHILD[rd], 2 * inst - 1), node(CHILD[rd], 2 * inst)
+            if left and right: return play(rd, inst, min(left, right), max(left, right))
+            return left or right
+        node(5, 1)
         return out
 
     spec = [  # id, name, days ago, teams, division(s), qual count, playoff size, first round
@@ -94,7 +99,7 @@ def build():
             q = quals(eid, div, start, sub, nq // len(divs)); norms += [x[0] for x in q]; jl += [x[1] for x in q]
             if npo and div == divs[0]:
                 al = [pool[2 * i: 2 * i + 2] for i in range(npo)]
-                b = bracket(eid, div, start, al, r0); norms += [x[0] for x in b]; jl += [x[1] for x in b]
+                b = bracket(eid, div, start, al); norms += [x[0] for x in b]; jl += [x[1] for x in b]
         if eid == 9003:  # a few matches still to play
             for k in range(3):
                 t = rnd.sample(pool, 4); n, j, _ = mk(eid, 1, NOW + timedelta(minutes=20 * (k + 1)), f"Q{99 + k}", 2, 1, 99 + k, t[:2], t[2:], scored=False); jl.append(j)

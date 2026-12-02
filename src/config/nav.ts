@@ -16,6 +16,7 @@ export const NAV: NavItem[] = [
   { key: 'solo', path: '/solo', label: 'Solo', icon: 'target', match: ['/solo'] },
   { key: 'teams', path: '/teams', label: 'Teams', icon: 'users', match: ['/teams', '/team/'] },
   { key: 'events', path: '/events', label: 'Events', icon: 'calendar', match: ['/events', '/event/'], feature: 'events' },
+  { key: 'stats', path: '/stats', label: 'Stats', icon: 'chart', match: ['/stats'], feature: 'stats' },
   { key: 'compare', path: '/compare', label: 'Compare', icon: 'compare', match: ['/compare'], feature: 'compare' },
   { key: 'predict', path: '/predict', label: 'Predict', icon: 'scale', match: ['/predict'], feature: 'predictor' },
 ];

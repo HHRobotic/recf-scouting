@@ -137,9 +137,13 @@ export function toEvent(r: Raw): EventInfo {
   };
 }
 
+/**
+ * The API lists each alliance's teams in the opposite order to how an event displays them, so the order is reversed here, once, for every page.
+ * That puts the alliance captain first in the playoffs, and matches the order seen at the competition in every other match.
+ */
 const side = (s: Raw | undefined): MatchSide => ({
   score: num(s?.score),
-  teams: (s?.teams ?? []).map((t: Raw) => ({ code: String(t.code ?? t.number ?? ''), name: str(t.name) ?? '', sitting: bool(t.sitting), eloDelta: num(t.elo_delta), eloAfter: num(t.elo_after) })),
+  teams: (s?.teams ?? []).map((t: Raw) => ({ code: String(t.code ?? t.number ?? ''), name: str(t.name) ?? '', sitting: bool(t.sitting), eloDelta: num(t.elo_delta), eloAfter: num(t.elo_after) })).reverse(),
 });
 export function toEventDetail(r: Raw): EventDetail {
   const info = toEvent(r);

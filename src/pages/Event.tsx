@@ -6,8 +6,10 @@ import { FEATURES } from '../config/features';
 import { Delta, Surrogate, TeamCell, TeamLink, ValueBadge } from '../components/team';
 import { Bracket } from '../components/Bracket';
 import { AlliancesTab } from '../components/Alliances';
-import { ProjectionLine, ProjectionMissing, ProjectionToggle, useProjectionsOn } from '../components/Projection';
-import { projectMatch, type Projection } from '../data/projection';
+import { PredictionLine, ProjectionLine, ProjectionMissing, ProjectionToggle, useProjectionsOn } from '../components/Projection';
+import { callsByMatch, projectMatch, type Projection } from '../data/projection';
+import { summarizeCalls, type MatchCall } from '../data/eventModel';
+import { AccuracyCard } from '../components/Accuracy';
 import { EmptyState, ErrorState, Icon, Skeleton, Tabs, Th } from '../components/ui';
 import { gradeShort, normCode } from '../data/derive';
 import { useData, useResource } from '../data/DataContext';
@@ -23,7 +25,7 @@ const ROUND_NAME: Record<number, string> = { 2: 'Qualification', 6: 'Round of 16
 const ROUND_ORDER = [2, 6, 3, 4, 5];
 type TabKey = 'standings' | 'matches' | 'playoffs' | 'alliances' | 'teams' | 'solo';
 
-function MatchCard({ m, watch, proj, showMissing }: { m: EventMatch; watch: string[]; proj?: Projection | null; showMissing?: boolean }) {
+function MatchCard({ m, watch, proj, showMissing, call }: { m: EventMatch; watch: string[]; proj?: Projection | null; showMissing?: boolean; call?: MatchCall }) {
   const win = m.scored && m.red.score != null && m.blue.score != null && m.red.score !== m.blue.score ? (m.red.score > m.blue.score ? 'red' : 'blue') : null;
   const al = (side: 'red' | 'blue') => {
     const s = m[side];
@@ -38,7 +40,7 @@ function MatchCard({ m, watch, proj, showMissing }: { m: EventMatch; watch: stri
     <div className="mcard">
       <div className="mn"><b>{m.name || `Match ${m.matchnum}`}</b><span title={m.timeEstimated ? 'Estimated time' : undefined}>{fmtMatchTime(m.scheduled, m.timeEstimated, false)}</span>{!m.scored && <span className="chip">Scheduled</span>}</div>
       {al('red')}{al('blue')}
-      {proj ? <ProjectionLine p={proj} /> : showMissing ? <ProjectionMissing /> : null}
+      {call ? <PredictionLine call={call} /> : proj ? <ProjectionLine p={proj} /> : showMissing ? <ProjectionMissing /> : null}
     </div>
   );
 }
@@ -60,6 +62,8 @@ export function EventPage() {
   useTitle(d ? `${d.name} | ${SITE_NAME}` : `Event | ${SITE_NAME}`);
   useEffect(() => { setTab(null); setDivision(''); setRound(''); }, [id]);
   const standings = useMemo(() => (d ? computeStandings(d) : []), [d]);
+  const calls = useMemo(() => (d ? callsByMatch(d) : new Map<string, MatchCall>()), [d]);
+  const accuracy = useMemo(() => summarizeCalls([...calls.values()]), [calls]);
   const teamCodes = useMemo(() => {
     const s = new Set<string>();
     d?.registered.forEach((t) => s.add(t.code));
@@ -159,14 +163,15 @@ export function EventPage() {
       )}
 
       {active === 'matches' && (<>
+        <AccuracyCard a={accuracy} />
         <div className="filters">
           {divisionSelect}
           <select className="select" aria-label="Round" value={round} onChange={(e) => setRound(e.target.value)}><option value="">All rounds</option>{rounds.map((r) => <option key={r} value={r}>{ROUND_NAME[r]}</option>)}</select>
           <input className="input" placeholder="Team number" aria-label="Filter by team" value={tq} onChange={(e) => setTq(e.target.value)} />
-          {matches.some((m) => !m.scored) && <ProjectionToggle />}
+          {(matches.some((m) => !m.scored) || calls.size > 0) && <ProjectionToggle />}
           {FEATURES.watchlist && <label className="check"><input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> My watchlist</label>}
         </div>
-        {matches.length ? <div className="mcards">{matches.map((m) => <MatchCard key={m.id} m={m} watch={watch} proj={projectionsOn && !m.scored ? projectMatch(core, m.red.teams.map((t) => t.code), m.blue.teams.map((t) => t.code)) : null} showMissing={projectionsOn && !m.scored} />)}</div> : <EmptyState>{COPY.emptyMatchesEvent}</EmptyState>}
+        {matches.length ? <div className="mcards">{matches.map((m) => <MatchCard key={m.id} m={m} watch={watch} proj={projectionsOn && !m.scored ? projectMatch(core, m.red.teams.map((t) => t.code), m.blue.teams.map((t) => t.code), d) : null} showMissing={projectionsOn && !m.scored} call={projectionsOn && m.scored ? calls.get(m.id) : undefined} />)}</div> : <EmptyState>{COPY.emptyMatchesEvent}</EmptyState>}
       </>)}
 
       {active === 'playoffs' && <Bracket matches={d.matchList.filter((m) => !division || m.division === division)} />}

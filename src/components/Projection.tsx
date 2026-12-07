@@ -1,5 +1,6 @@
 import { prefsStore } from '../lib/store';
 import type { Projection } from '../data/projection';
+import type { MatchCall } from '../data/eventModel';
 import { COPY } from '../config/copy';
 import { InfoTip } from './ui';
 
@@ -9,7 +10,7 @@ export function ProjectionToggle() {
   const on = useProjectionsOn();
   return (
     <label className="check" title={COPY.projectionTip}>
-      <input type="checkbox" checked={on} onChange={(e) => prefsStore.set((p) => ({ ...p, projections: e.target.checked }))} /> Show projections
+      <input type="checkbox" checked={on} onChange={(e) => prefsStore.set((p) => ({ ...p, projections: e.target.checked }))} /> Show predictions
     </label>
   );
 }
@@ -33,8 +34,28 @@ export function ProjectionLine({ p, mine }: { p: Projection; mine?: 'red' | 'blu
       {mine ? <span><b className={`num ${me.w >= 50 ? 'fav' : ''}`}>~{me.w}%</b> win chance</span>
         : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">~{p.redWin}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">~{p.blueWin}%</b></span>}
       {score}
-      <span className="muted">{p.confidence} confidence</span>
+      <span className="muted">{p.confidence} confidence{p.eventWeight > 0 ? `, event form ${Math.round(p.eventWeight * 100)}%` : ''}</span>
       <InfoTip text={COPY.projectionTip} label="About projections" />
+    </div>
+  );
+}
+
+/**
+ * What the model said BEFORE a match that has been played, and whether it was right.
+ * Pass `mine` to speak from one alliance's side, as on a team's own page.
+ */
+export function PredictionLine({ call, mine }: { call: MatchCall; mine?: 'red' | 'blue' }) {
+  const redPct = Math.round(call.p * 100);
+  const result = call.winner == null ? 'Tie' : call.correct == null ? 'No call' : call.correct ? 'Called it' : 'Missed it';
+  return (
+    <div className="proj" aria-label="Prediction made before the match">
+      <span className="proj-tag">Predicted</span>
+      {mine
+        ? <span><b className="num">{mine === 'red' ? redPct : 100 - redPct}%</b> win chance</span>
+        : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">{redPct}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">{100 - redPct}%</b></span>}
+      <span className={`chip ${call.correct ? 'ok' : call.correct === false ? 'warn' : ''}`}>{result}</span>
+      {call.weight > 0 && <span className="muted">event form {Math.round(call.weight * 100)}%</span>}
+      <InfoTip text={COPY.predictionTip} label="About this prediction" />
     </div>
   );
 }

@@ -25,7 +25,7 @@ To read from somewhere else, set `VITE_CSV_BASE_URL` at build time (see `.env.ex
 
 ## Pages
 
-Ratings, Solo, Teams, Events (standings, matches, playoff bracket, alliances with title chances, teams), Stats, Compare, Predict, Watchlist.
+Ratings, Solo, Teams, Events (standings, matches, playoff bracket, alliances with title chances, teams), Stats (overview and region comparison), Compare, Predict, Watchlist.
 
 ## Phones
 

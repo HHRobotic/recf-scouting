@@ -7,15 +7,15 @@ const CONCURRENCY = 6;
 
 /**
  * Loads the event files the Stats page needs, a few at a time, reporting progress so the page can fill in as they arrive.
- * With a region chosen it loads only that region's events. With none chosen it loads nothing until `allowAll` is set,
+ * With regions chosen it loads only their events. With none chosen it loads nothing until `allowAll` is set,
  * because that means every event file.
  */
-export function useStatsFiles(region: string, allowAll: boolean) {
+export function useStatsFiles(regions: string[], allowAll: boolean) {
   const { meta } = useData();
   const list = useResource(loadEvents, [meta?.version]);
   const events: EventInfo[] = list.data ?? [];
-  const pool = useMemo(() => events.filter((e) => !e.isTest && e.matches > 0 && (!region || e.region === region)), [events, region]);
-  const wanted = !region && !allowAll ? [] : pool;
+  const pool = useMemo(() => events.filter((e) => !e.isTest && e.matches > 0 && (!regions.length || (e.region != null && regions.includes(e.region)))), [events, regions.join('|')]);
+  const wanted = !regions.length && !allowAll ? [] : pool;
   const key = wanted.map((e) => e.id).join(',') + '|' + (meta?.version ?? '');
   const [state, setState] = useState<{ key: string; files: EventDetail[]; done: number }>({ key: '', files: [], done: 0 });
 

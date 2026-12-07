@@ -4,28 +4,22 @@
 
 | Request | What I did |
 | --- | --- |
-| Solo and Events headers splitting into single letters | Cause found: a rule that let any column squeeze to one character. Headers now never break inside a word. Checked on Solo, Events and Standings at two window widths |
-| Estimated score spacing | Two identical blocks (same size, same spacing, "to" centered between) |
-| Paper theme contrast | Measured and fixed. The bars had a heavy gray fill on a track that was invisible against the card; they now use a softer violet fill on a visible track. The yellow watchlist underline (a muddy brown in Paper) is now a gold highlight behind the team number |
-| Inconsistent header justification | One rule everywhere: text columns left, number columns right, and header text lines up with its data to the pixel (checked: 0 px off on every right-aligned column). The cause of the staggered feel was info icons and sort arrows pushing the header text away from the data. They now hang off the far side. Boxed numbers (Team Rating) also line their digits up with plain numbers |
-| Watchlist bar vanishing on hover | Fixed: it was a row shadow that cell backgrounds painted over on hover. It is now drawn on the first cell |
-| Presets | Basic: no events/matches. Advanced: Basic + CCWM, OPR, DPR, Solo. All: Advanced + events and matches. Raw Elo is small text under Elo (in All, or tick it in Columns), not a column. Your old Advanced and All were identical because events and matches were in Basic; that is why |
-| Playoff seeds | Tracked with your R16 pairing, carried through byes and upsets. Seeds show on every bracket card and bye card. Tested for 16, 12, 10, 8, 6 and 4 alliances |
-| **Alliances tab** | New, appears when playoffs exist. Seed 1 to N, captain first, stats, series record, status, and **title chance that sums to exactly 100.0%**. Played out exactly over the bracket tree from the match predictor, respecting results so far. Finals are best of three only at Worlds-qualifying events and Worlds (decided from the event's level and name, and overridden if more than one final match was really played) |
-| Projections | Win chance and score estimate (with `~`) on scheduled matches, in event match lists and a team's upcoming matches. A "Show projections" toggle (remembered). Where a team has no rating yet it says so instead of showing nothing |
-| **Stats page** | New. Averages, playoff upsets (blue win = lower seed) overall and by round, qualification vs playoff scoring, top 3 highest ranked matches, top 3 highest scoring alliance, top 3 highest total. Filter by region and grade |
-| More team tickers | Good coder, Good driver, Well rounded, High scoring, Lockdown defense, Big margins, Rarely loses, Veteran, Hot streak, Improving. Thresholds are in `constants.ts`. Each shows its "top n%" on hover |
-| Official rank | Used for the order and number in event standings. WP and SP are still calculated |
-| Team order | Reversed once, in the data layer, so it applies everywhere: match cards, bracket, dialog, a team's match rows, alliances |
+| Info icon and sort arrow in the middle of header text | My layout glued them to the last word, which put them between words in right-aligned headers ("Team (i) ▲ Rating"). They now go before the whole label in right-aligned columns ("(i) ▲ Team Rating") and after it in left-aligned ones, and never between words. The label stays flush with its data |
+| Scrolling when many columns are chosen | Events and Matches are one column ("4 / 41"). If it still would not fit, the table folds itself: Win% goes under W-L-T, then Grade goes next to Region. All presets fit with no scrolling down to 1280 px wide. Checked at 1440, 1366, 1280 and 1180 |
+| If it must scroll | A note above the table says so, the right edge fades, and the pinned Team columns get a shadow. Checked that the pinned columns really do sit on top of the scrolled text. Only All below about 1190 px wide still scrolls |
+| Predictions for completed matches and events | Each played match shows what the model said **before** it, and whether it was right. The Matches tab opens with an accuracy summary: matches called right (overall, qualification, playoffs), confident calls (70%+), an error score, and Elo alone for comparison. The Alliances tab shows the chance each alliance had before the playoffs, next to today's, plus: the champion's chance and rank, series won by the favorite, and the average miss in rounds. A team's match list shows the call for each played match. One "Show predictions" toggle controls all of it |
+| More weight on stats from that event | New. As matches are played, the prediction trusts each team's results at the event more: weight is n / (n + 6) up to a cap of 75%, where n is the fewest matches any of the four teams has played there. It is built from each team's average scoring margin at the event. It applies to match projections, a team's upcoming matches, and alliance title chances. Upcoming score estimates also use the event's own OPR and DPR in the same proportion |
+| Compare regions (Stats) | New "Compare regions" view: pick regions (or select all), and they load and show side by side, sortable, with the best value in each column in bold |
 
-**Please check these assumptions**
-- Red is the better seed in every playoff match, so blue winning is an upset. This is what you told me; seeds depend on it.
-- The bracket numbering follows your R16 list. If real events number their matches differently, seeds would be wrong. I could not test on a real event.
-- The Stats page loads event files in the browser. One region is cheap; "all events" means every event file, so it asks first. A backend-made `stats.json` would make it instant if you ever want that.
-- With a grade chosen, a match counts only when all four teams are that grade.
-- Team order reversal assumes the API order is consistently the opposite of the event's display order.
+**How completed matches are scored, and why you can trust the number.** A completed match is called with each team's Elo going into it (the backend saves this) and with event results from earlier matches only. Today's ratings are never used, because they already contain the result and would flatter the model. I tested this directly: changing the last match's result leaves every earlier call unchanged, and changing playoff margins (keeping the winners) leaves the pre-playoff alliance prediction unchanged. TrueSkill is not saved per match, so completed-match calls use Elo as the long-run part.
+
+**Please check:**
+- The event weighting (half weight at 6 matches, 75% cap, margin spread of about 22) is my judgment, not fitted to your data. The accuracy summary shows "Elo alone" beside the blended result so you can see whether it helps. My test data is synthetic, so the accuracy numbers I saw (about 79%) mean nothing for the real game. Tune `EVENT_FORM_HALF_MATCHES` and `EVENT_FORM_MAX_WEIGHT` in `src/data/eventModel.ts` once real events show up.
+- The Predict page has no event, so it is unchanged and uses season ratings only.
+- Folding drops the separate Win% sort when the table is folded (the Cards view can still sort by it).
 
 ---
+
 
 
 ## Read this first: one backend bug

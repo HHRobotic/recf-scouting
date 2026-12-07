@@ -22,6 +22,8 @@ export interface Alliance {
   outIn: number | null;
   /** Chance to win the whole bracket, 0 to 100. */
   titleChance: number;
+  /** How many series this alliance is expected to win (byes do not count), from the same model. */
+  expectedWins: number;
 }
 export interface AllianceTable { alliances: Alliance[]; size: number; champion: number | null; finalWinsNeeded: number }
 
@@ -47,7 +49,7 @@ export function roundToTenths(values: number[]): number[] {
 /**
  * @param winProb chance that alliance A (team codes) beats alliance B in one match. Colors do not matter to the model.
  */
-export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: string[]) => number, opts: { bestOfThreeFinal?: boolean } = {}): AllianceTable | null {
+export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: string[]) => number, opts: { bestOfThreeFinal?: boolean; /** Predict from scratch, as if no playoff match had been played. */ ignoreResults?: boolean } = {}): AllianceTable | null {
   const series = buildSeries(matches);
   if (!series.length) return null;
   // Wins needed in the final: 2 for a best-of-three. If more than one final match was really played it is best of three whatever the event type says.
@@ -62,7 +64,7 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
   const state = new Map<string, State>();
   const rows = new Map<number, Alliance>();
   const row = (seed: number): Alliance => {
-    if (!rows.has(seed)) rows.set(seed, { seed, teams: roster.get(seed)?.teams ?? [], surrogates: roster.get(seed)?.surrogates ?? [], seriesWon: 0, seriesLost: 0, status: 'alive', outIn: null, titleChance: 0 });
+    if (!rows.has(seed)) rows.set(seed, { seed, teams: roster.get(seed)?.teams ?? [], surrogates: roster.get(seed)?.surrogates ?? [], seriesWon: 0, seriesLost: 0, status: 'alive', outIn: null, titleChance: 0, expectedWins: 0 });
     return rows.get(seed)!;
   };
   for (const s of series) {
@@ -73,6 +75,7 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
     // Three ties in a row hands the series to red, whatever the score.
     const winner = s.autoRed ? (s.autoRed.alliance === 'a' ? s.seedA : s.seedB) : s.a.wins >= k ? s.seedA : s.b.wins >= k ? s.seedB : null;
     const loser = winner == null ? null : winner === s.seedA ? s.seedB : s.seedA;
+    if (opts.ignoreResults) continue;
     state.set(`${s.round}-${s.instance}`, { wins, winner, loser });
     if (winner != null && loser != null) {
       row(winner).seriesWon++; const l = row(loser); l.seriesLost++; l.status = 'eliminated'; l.outIn = s.round;
@@ -91,10 +94,11 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
     return cache.get(key)!;
   };
 
+  const expected = new Map<number, number>();
   const CHILD: Record<number, number> = { 3: 6, 4: 3, 5: 4 };
   const combine = (round: number, instance: number, left: Map<number, number>, right: Map<number, number>): Map<number, number> => {
     const st = state.get(`${round}-${instance}`);
-    if (st?.winner != null) return new Map([[st.winner, 1]]); // already decided
+    if (st?.winner != null) return new Map([[st.winner, 1]]); // already decided (not counted as an expected win: it is a fact)
     if (!left.size) return right;
     if (!right.size) return left;
     const out = new Map<number, number>();
@@ -103,6 +107,7 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
       const pSeries = seriesWinProbability(q(a, b), st?.wins.get(a) ?? 0, st?.wins.get(b) ?? 0, need(round));
       add(a, pa * pb * pSeries); add(b, pa * pb * (1 - pSeries));
     }
+    for (const [seed, pw] of out) expected.set(seed, (expected.get(seed) ?? 0) + pw); // P(reach this match and win it)
     return out;
   };
   const dist = (round: number, instance: number): Map<number, number> => {
@@ -119,6 +124,7 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
   const total = [...title.values()].reduce((a, b) => a + b, 0) || 1;
   for (let seed = 1; seed <= n; seed++) row(seed);
   for (const [seed, p] of title) row(seed).titleChance = (p / total) * 100;
+  for (const [seed, w] of expected) row(seed).expectedWins = w;
   const finalState = state.get('5-1');
   const champion = finalState?.winner ?? null;
   if (champion != null) row(champion).status = 'champion';

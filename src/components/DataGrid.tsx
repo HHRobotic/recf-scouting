@@ -40,12 +40,13 @@ export function DataGrid<T>({ cols, rows, rowKey, density, sortKey, sortDir, onS
   const end = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(CHUNK);
   const [scrolls, setScrolls] = useState(false);
+  const [pos, setPos] = useState({ left: 0, max: 0 });
   const minTotal = cols.reduce((a, c) => a + c.minWidth, 0);
 
   useEffect(() => { setLimit(CHUNK); }, [rows]);
   useEffect(() => {
     const el = box.current!;
-    const upd = () => setScrolls(el.clientWidth < minTotal - 1);
+    const upd = () => { setScrolls(el.clientWidth < minTotal - 1); setPos({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }); };
     upd();
     const ro = new ResizeObserver(upd);
     ro.observe(el);
@@ -62,10 +63,14 @@ export function DataGrid<T>({ cols, rows, rowKey, density, sortKey, sortDir, onS
   const template = cols.map((c) => (c.fixed ? `${c.minWidth}px` : `minmax(${c.minWidth}px, 1fr)`)).join(' ');
   const lefts: number[] = []; { let x = 0; for (const c of cols) { lefts.push(x); x += c.minWidth; } }
   const stick = (i: number) => (scrolls && cols[i].sticky ? { left: lefts[i] } : undefined);
-  const stickCls = (i: number) => (scrolls && cols[i].sticky ? 'sticky-c' : '');
+  const lastSticky = cols.reduce((acc, c, i) => (c.sticky ? i : acc), -1);
+  const stickCls = (i: number) => (scrolls && cols[i].sticky ? `sticky-c ${i === lastSticky ? 'edge' : ''}` : '');
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => setPos({ left: e.currentTarget.scrollLeft, max: e.currentTarget.scrollWidth - e.currentTarget.clientWidth });
 
   return (
-    <div className={`gt ${density} ${scrolls ? 'scrolls' : ''}`} ref={box} role="table" aria-label={label} aria-rowcount={rows.length + 1}>
+    <div className="gt-wrap">
+      {scrolls && <div className="gt-note" role="note"><span aria-hidden="true">{'\u2194'}</span> Some columns do not fit on this screen. Scroll sideways to see them, or hide a few in the Columns menu.</div>}
+    <div className={`gt ${density} ${scrolls ? 'scrolls' : ''} ${pos.left > 2 ? 'scrolled' : ''}`} ref={box} role="table" aria-label={label} aria-rowcount={rows.length + 1} onScroll={scrolls ? onScroll : undefined}>
       <div className="gt-inner" style={scrolls ? { minWidth: minTotal } : undefined}>
         <div className="gt-head" role="row" style={{ gridTemplateColumns: template }}>
           {cols.map((c, i) => (
@@ -88,18 +93,27 @@ export function DataGrid<T>({ cols, rows, rowKey, density, sortKey, sortDir, onS
         {limit < rows.length && <div ref={end} className="gt-more muted">Loading more teams</div>}
       </div>
     </div>
+      {scrolls && pos.max - pos.left > 2 && <div className="gt-fade" aria-hidden="true" />}
+    </div>
   );
 }
 
+/**
+ * Header text with its sort arrow and info icon. In a right-aligned column the decorations sit before the label ("(i) ▲ Team Rating")
+ * and in a left-aligned one after it ("Team Rating ▲ (i)"), so the label itself stays flush with its data and a decoration is never between words.
+ * The word next to the decorations is kept together with them, so they can never be pushed out or wrapped away.
+ */
 function HeaderLabel<T>({ c, active, dir, onSort }: { c: GridCol<T>; active: boolean; dir?: 'asc' | 'desc'; onSort?: (k: string) => void }) {
   const words = c.header.split(/\s+/).filter(Boolean);
-  const last = words.pop() ?? '';
+  const right = c.align === 'right';
   const sortable = !!(c.sortable && onSort);
   const press = sortable ? { role: 'button' as const, tabIndex: 0, onClick: () => onSort!(c.key), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSort!(c.key); } } } : {};
+  const arrow = active ? <span className="arrow" aria-hidden="true">{dir === 'asc' ? '\u25B2' : '\u25BC'}</span> : null;
+  const edge = right ? words.shift() ?? '' : words.pop() ?? '';
+  const unit = right ? <span className="tail">{c.tip}{arrow}{edge}</span> : <span className="tail">{edge}{arrow}{c.tip}</span>;
   return (
     <span className={`hd ${sortable ? 'sortable' : ''}`} {...press}>
-      {words.length > 0 && <>{words.join(' ')} </>}
-      <span className="tail">{last}{active && <span className="arrow" aria-hidden="true">{dir === 'asc' ? '\u25B2' : '\u25BC'}</span>}{c.tip}</span>
+      {right ? <>{unit}{words.length > 0 && <> {words.join(' ')}</>}</> : <>{words.length > 0 && <>{words.join(' ')} </>}{unit}</>}
     </span>
   );
 }

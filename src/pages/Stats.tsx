@@ -12,6 +12,7 @@ import { useStatsFiles } from '../data/statsLoad';
 import { nf } from '../lib/format';
 import { useTitle } from '../lib/hooks';
 import { useFilters } from '../lib/useFilters';
+import { RegionCompare } from '../components/RegionCompare';
 
 const pctOf = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '\u2014');
 
@@ -41,29 +42,34 @@ export function Stats() {
   useTitle(`Stats | ${SITE_NAME}`);
   const { status, core, error, retry } = useData();
   const [allowAll, setAllowAll] = useState(false);
-  const { events, listLoading, missing } = useStatsFiles('', false); // region list only
+  const { events, listLoading, missing } = useStatsFiles([], false); // region list only
   const regions = useMemo(() => { const m = new Map<string, number>(); events.filter((e) => !e.isTest && e.matches > 0).forEach((e) => e.region && m.set(e.region, (m.get(e.region) ?? 0) + 1)); return [...m].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name)); }, [events]);
   const f = useFilters(useMemo(() => new Set(regions.map((r) => r.name)), [regions]));
-  const data = useStatsFiles(f.region, allowAll);
+  const view = f.get('view') === 'compare' ? 'compare' : 'overview';
+  const data = useStatsFiles(view === 'overview' && f.region ? [f.region] : [], view === 'overview' && allowAll);
   const grade = gradeName(f.grade) as 'High School' | 'Middle School' | '';
   const stats = useMemo(() => (core && data.files.length ? summarize(data.files, core, { grade: grade || null }) : null), [core, data.files, grade]);
 
   if (status === 'error') return <ErrorState onRetry={retry} detail={error} />;
   if (status === 'loading' || !core || listLoading) return <TableSkeleton />;
   if (missing) return <><div className="page-head"><h1>Stats</h1></div><EmptyState>{COPY.emptyEvents}</EmptyState></>;
-  const needChoice = !f.region && !allowAll;
+  const picked = (f.get('regions') ?? '').split('|').filter((r) => regions.some((x) => x.name === r));
+  const needChoice = view === 'overview' && !f.region && !allowAll;
   const loading = data.total > 0 && data.done < data.total;
 
   return (
     <>
       <div className="page-head"><div><h1>Stats</h1><p>{COPY.statsIntro}</p></div></div>
       <div className="filters">
-        <RegionSelect value={f.region} regions={regions} onChange={(v) => { f.setRegion(v); setAllowAll(false); }} />
+        <Segmented label="View" value={view} options={[{ value: 'overview', label: 'Overview' }, { value: 'compare', label: 'Compare regions' }]} onChange={(v) => f.set({ view: v === 'compare' ? 'compare' : null })} />
+        {view === 'overview' && <RegionSelect value={f.region} regions={regions} onChange={(v) => { f.setRegion(v); setAllowAll(false); }} />}
         {core.hasGrades && <Segmented label="Grade" value={f.grade} options={GRADE_OPTS} onChange={f.setGrade} />}
         <button type="button" className="btn ghost" onClick={() => { f.reset(); setAllowAll(false); }}>Reset filters</button>
       </div>
 
       {f.grade && <p className="muted" style={{ fontSize: 12.5, margin: '-4px 0 10px' }}>{COPY.statsGradeNote}</p>}
+
+      {view === 'compare' && <RegionCompare regions={regions} core={core} grade={grade} picked={picked} onPick={(v) => f.set({ regions: v.join('|') || null })} />}
 
       {needChoice && (
         <div className="card" style={{ maxWidth: 640 }}>
@@ -73,17 +79,17 @@ export function Stats() {
         </div>
       )}
 
-      {loading && (
+      {view === 'overview' && loading && (
         <div className="card" role="status" style={{ marginBottom: 12 }}>
           <div className="row"><span>Loaded {data.done} of {data.total} events</span></div>
           <div className="chance-bar" style={{ marginTop: 8, height: 8 }}><i style={{ width: `${(data.done / data.total) * 100}%` }} /></div>
         </div>
       )}
 
-      {!needChoice && !loading && data.total === 0 && <EmptyState>{COPY.statsNoEvents}</EmptyState>}
-      {!needChoice && !loading && data.total > 0 && stats && stats.matches === 0 && <EmptyState>{COPY.statsNoMatches}</EmptyState>}
+      {view === 'overview' && !needChoice && !loading && data.total === 0 && <EmptyState>{COPY.statsNoEvents}</EmptyState>}
+      {view === 'overview' && !needChoice && !loading && data.total > 0 && stats && stats.matches === 0 && <EmptyState>{COPY.statsNoMatches}</EmptyState>}
 
-      {stats && stats.matches > 0 && (
+      {view === 'overview' && stats && stats.matches > 0 && (
         <>
           <div className="stat-row">
             {([['Matches', nf(stats.matches)], ['Events', nf(stats.events)], ['Avg alliance score', nf(stats.avgAlliance, 1)], ['Avg winning score', nf(stats.avgWinning, 1)], ['Avg losing score', nf(stats.avgLosing, 1)], ['Avg winning margin', nf(stats.avgMargin, 1)], ['Avg total score', nf(stats.avgTotal, 1)], ['Ties', pctOf(stats.ties, stats.matches)]] as const).map(([l, v]) => <div className="stat" key={l}><div className="v">{v}</div><div className="l">{l}</div></div>)}

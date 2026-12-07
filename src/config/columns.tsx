@@ -31,6 +31,8 @@ export interface RatingsCol {
   mobileHidden?: boolean;
   /** Not a column: a switch. Raw Elo is drawn as small text under the Elo number instead of taking a column of its own. */
   virtual?: boolean;
+  /** Export-only column that is included in the CSV whenever the column with this key is visible. */
+  csvWith?: string;
 }
 
 const dash = '\u2014';
@@ -58,8 +60,8 @@ export const RATINGS_COLS: RatingsCol[] = [
   { key: 'elo', label: 'Elo', tip: COPY.eloTip, width: 66, align: 'right', metric: 'elo', sort: (t) => t.adjRating, presets: B, cell: (t, _i, c) => (c.showRaw ? <span className="num muted">{nf(t.adjRating)}<span style={{ display: 'block', fontSize: 11, opacity: 0.8 }} title="Raw Elo, before the adjustment that pulls teams with few matches toward the middle">raw {nf(t.rating)}</span></span> : <span className="num muted">{nf(t.adjRating)}</span>), csv: (t) => t.adjRating ?? '' },
   { key: 'record', label: 'W-L-T', width: 80, align: 'right', sort: (t) => (t.matches ? t.wins : null), presets: B, cell: (t) => <span className="rec">{record(t.wins, t.losses, t.ties)}</span>, csv: (t) => record(t.wins, t.losses, t.ties) },
   { key: 'winPct', label: 'Win%', tip: COPY.winTip, width: 56, fixed: true, align: 'right', sort: (t) => t.winPct, presets: B, cell: (t) => <span className="num">{pct(t.winPct)}</span>, csv: (t) => (t.winPct == null ? '' : Math.round(t.winPct * 100)) },
-  { key: 'events', label: 'Events', width: 60, fixed: true, align: 'right', sort: (t) => t.events, presets: ['all'], cell: (t) => <span className="num">{t.events}</span>, csv: (t) => t.events },
-  { key: 'matches', label: 'Matches', width: 64, fixed: true, align: 'right', sort: (t) => t.matches, presets: ['all'], cell: (t) => <span className="num">{t.matches}</span>, csv: (t) => t.matches },
+  { key: 'activity', label: 'Events / Matches', width: 84, fixed: true, align: 'right', sort: (t) => t.matches, presets: ['all'], cell: (t) => <span className="num">{t.events} / {t.matches}</span>, csv: (t) => t.matches, csvLabel: 'Matches' },
+  { key: 'eventsExport', label: 'Events', width: 0, presets: [], cell: () => null, csv: (t) => t.events, csvLabel: 'Events', csvWith: 'activity' }, // export only: the column above shows both numbers
   { key: 'opr', label: 'OPR', tip: COPY.oprTip, width: 66, align: 'right', metric: 'opr', sort: (t) => t.oprAvg, presets: A, cell: (t) => <span className="num">{nf(t.oprAvg)}</span>, csv: (t) => t.oprAvg ?? '' },
   { key: 'dpr', label: 'DPR', tip: COPY.dprTip, width: 66, align: 'right', metric: 'dpr', defaultDir: 'asc', sort: (t) => t.dprAvg, presets: A, cell: (t) => <span className="num">{nf(t.dprAvg)}</span>, csv: (t) => t.dprAvg ?? '' },
   { key: 'ccwm', label: 'CCWM', tip: COPY.ccwmTip, width: 70, align: 'right', metric: 'ccwm', sort: (t) => t.ccwmAvg, presets: A, cell: (t) => <span className="num">{nf(t.ccwmAvg)}</span>, csv: (t) => t.ccwmAvg ?? '' },

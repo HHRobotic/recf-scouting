@@ -5,10 +5,10 @@ import { STALE_UNPLAYED_DAYS } from '../config/constants';
 import { COPY } from '../config/copy';
 import type { SimilarTeam } from '../data/derive';
 import type { EventDetail, Team, TeamDetail, UpcomingEvent } from '../data/types';
-import { alliancesOf, matchDeltas } from '../data/teamEvents';
+import { alliancesOf, findEventMatch, matchDeltas } from '../data/teamEvents';
 import { useData } from '../data/DataContext';
-import { projectMatch } from '../data/projection';
-import { ProjectionLine, ProjectionMissing, ProjectionToggle, useProjectionsOn } from './Projection';
+import { callsByMatch, projectMatch } from '../data/projection';
+import { PredictionLine, ProjectionLine, ProjectionMissing, ProjectionToggle, useProjectionsOn } from './Projection';
 import { fmtMatchTime, fmtRange } from '../lib/format';
 import { fmtDateTime, nf } from '../lib/format';
 import { LineChart } from './charts';
@@ -90,7 +90,7 @@ export function MatchHistory({ detail, team, files }: { detail: TeamDetail | nul
       <div className="filters">
         <select className="select" aria-label="Filter by event" value={ev} onChange={(e) => setEv(e.target.value)}><option value="">All events</option>{detail.events.map((e) => <option key={e.eventId} value={e.eventId}>{e.name}</option>)}</select>
         {rounds.length > 0 && <select className="select" aria-label="Filter by round" value={round} onChange={(e) => setRound(e.target.value)}><option value="">All rounds</option>{rounds.map((r) => <option key={r} value={r}>{ROUND_NAME[r] ?? `Round ${r}`}</option>)}</select>}
-        {upcoming.length > 0 && <ProjectionToggle />}
+        {(upcoming.length > 0 || shown.some((m) => m.scored)) && <ProjectionToggle />}
         <span className="muted">{playedAll.length} played, {w}-{l}-{t}{upcoming.length ? `, ${upcoming.length} scheduled` : ''}</span>
         {net != null && <span className="muted">Net Elo <Delta v={net} /></span>}
       </div>
@@ -107,7 +107,10 @@ function MatchRow({ m, team, files }: { m: Match; team: Team; files: Map<string,
   const mine = sides.mine;
   const { core } = useData();
   const showProj = useProjectionsOn() && !m.scored && !!core;
-  const proj = showProj ? projectMatch(core!, m.color === 'blue' ? sides.theirs : mine, m.color === 'blue' ? mine : sides.theirs) : null;
+  const evFile = files?.get(m.eventId);
+  const proj = showProj ? projectMatch(core!, m.color === 'blue' ? sides.theirs : mine, m.color === 'blue' ? mine : sides.theirs, evFile) : null;
+  const played = findEventMatch(m, team.team, files);
+  const call = useProjectionsOn() && m.scored && played && evFile ? callsByMatch(evFile).get(played.id) : undefined;
   return (
     <div className="mrow">
       <div className="mrow-info">
@@ -124,6 +127,7 @@ function MatchRow({ m, team, files }: { m: Match; team: Team; files: Map<string,
         {m.scored ? <span className="num">{nf(m.scoreFor)} to {nf(m.scoreAgainst)}</span>
           : <>{m.field && <span className="muted">{m.field}</span>}{FEATURES.predictor && <Link className="btn sm" to={`/predict?red=${(m.color === 'blue' ? sides.theirs : mine).join(',')}&blue=${(m.color === 'blue' ? mine : sides.theirs).join(',')}`}>Predict</Link>}</>}
       </div>
+      {call && <div style={{ gridColumn: '1 / -1' }}><PredictionLine call={call} mine={m.color === 'blue' ? 'blue' : 'red'} /></div>}
       {showProj && <div style={{ gridColumn: '1 / -1' }}>{proj ? <ProjectionLine p={proj} mine={m.color === 'blue' ? 'blue' : 'red'} /> : <ProjectionMissing />}</div>}
       <div className="mrow-delta"><Delta v={m.eloDelta ?? d[team.team]} size="lg" />{(m.eloDelta ?? d[team.team]) != null && <span className="muted" style={{ fontSize: 11.5 }}>Elo{m.eloAfter != null ? `, now ${nf(m.eloAfter)}` : ''}</span>}</div>
     </div>

@@ -124,13 +124,14 @@ a.teamlink:hover .code { color: var(--accent); text-decoration: underline; }
 .gt-row:last-of-type { border-bottom: 0; }
 .gt-row.click { cursor: pointer; } .gt-row:hover { background: var(--surface-2); }
 .gt-row.sel { background: var(--secondary-soft); }
-.gt-cell { padding: var(--cell-py, 6px) 8px; min-width: 0; display: flex; align-items: center; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
-.gt-h { padding: 7px 8px; min-width: 0; display: flex; align-items: center; line-height: 1.25; white-space: normal; overflow-wrap: normal; min-height: 38px; background: var(--surface-2); }
+.gt-cell { padding: var(--cell-py, 6px) 6px; min-width: 0; display: flex; align-items: center; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.gt-h { padding: 7px 6px; min-width: 0; display: flex; align-items: center; line-height: 1.25; white-space: normal; overflow-wrap: normal; min-height: 38px; background: var(--surface-2); }
 .gt-h .hd { display: block; min-width: 0; } .gt-h.right .hd { text-align: right; margin-left: auto; }
 .gt-h .hd.sortable { cursor: pointer; } .gt-h .hd.sortable:hover { color: var(--text); }
 /* last word + sort arrow + info icon never separate, so nothing can be pushed out of the cell or cut off */
 .gt-h .tail { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .gt-cell.right { justify-content: flex-end; text-align: right; }
+.subtext { display: block; font-size: 11px; color: var(--text-muted); line-height: 1.2; }
 .gt-h .arrow { color: var(--accent); font-size: 10px; }
 .gt-more { text-align: center; padding: 14px; font-size: 13px; }
 .sticky-c { position: sticky; z-index: 2; background: inherit; }
@@ -195,8 +196,6 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 .tbl th .hd { display: inline-block; } .tbl th.r .hd { text-align: right; }
 .tbl th .hd.sortable { cursor: pointer; } .tbl th .hd.sortable:hover { color: var(--text); }
 .tbl th .tail { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
-/* Header icons and arrows hang off the side away from the aligned edge, so header text lines up with its data in every table. */
-.tbl th.r .tail, .gt-h.right .tail { flex-direction: row-reverse; }
 .tbl th .arrow { color: var(--accent); font-size: 10px; }
 .watch-row td:first-child { box-shadow: inset 3px 0 0 var(--watch); }
 /* A boxed number (Team Rating) lines its digits up with plain numbers above and below it. */
@@ -423,3 +422,10 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 .entry-big { font-size: 24px; letter-spacing: -0.01em; }
 @media (max-width: 1100px) { .three-col { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .bottom-nav a { font-size: 10px; padding: 6px 0; } .bottom-nav { padding-left: 0; padding-right: 0; } }
+
+/* ---------- Sideways scrolling, only when the columns truly cannot fit ---------- */
+.gt-wrap { position: relative; }
+.gt-note { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; padding: 7px 12px; font-size: 13px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--r-input); }
+.gt-fade { position: absolute; top: 0; right: 0; bottom: 0; width: 48px; border-radius: 0 var(--r-card) var(--r-card) 0; pointer-events: none; background: linear-gradient(90deg, transparent, var(--surface) 85%); z-index: 8; }
+.gt.scrolled .sticky-c.edge { box-shadow: 10px 0 12px -8px rgba(0, 0, 0, 0.55); }
+.tbl td.best { font-weight: 650; box-shadow: inset 0 -2px 0 var(--accent); }

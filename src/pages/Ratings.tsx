@@ -1,15 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PAGE_SIZE_CARDS, SITE_NAME, VALUE_LABEL } from '../config/constants';
 import { COPY } from '../config/copy';
 import { FEATURES } from '../config/features';
-import { RATINGS_COLS, activeMetric, activeMetricLabel, colLabel, colsForPreset, compareRows, showRawElo, viewCols, type ColCtx } from '../config/columns';
+import { RATINGS_COLS, activeMetric, activeMetricLabel, colLabel, colsForPreset, compareRows, showRawElo, viewCols, type ColCtx, type RatingsCol } from '../config/columns';
 import { DataGrid, type GridCol } from '../components/DataGrid';
 import { Drawer } from '../components/Drawer';
 import { FilterBar, gradeName } from '../components/Filters';
 import { GradeChip, TeamCell, TeamLink, ValueBadge } from '../components/team';
 import { EmptyState, ErrorState, InfoTip, TableSkeleton } from '../components/ui';
-import { normCode } from '../data/derive';
+import { gradeShort, normCode } from '../data/derive';
 import { useData } from '../data/DataContext';
 import type { Team } from '../data/types';
 import { downloadCsv, nf, pct, record } from '../lib/format';
@@ -18,7 +18,7 @@ import { textWidth, useFontsReady } from '../lib/measure';
 
 const ICON_PX = 20; // the (i) icon and its gap, always attached to the last word
 const ARROW_PX = 14; // the sort arrow and its gap, kept free after a header's last word
-const HEADER_PAD_PX = 16 + 10; // cell padding plus a safety margin for font hinting and zoom
+const HEADER_PAD_PX = 12 + 8; // cell padding plus a safety margin for font hinting and zoom
 import { prefsStore } from '../lib/store';
 import { useFilters } from '../lib/useFilters';
 import { FreshnessBadge } from '../components/Layout';
@@ -66,6 +66,16 @@ export function Ratings() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState(PAGE_SIZE_CARDS);
   const [colMenu, setColMenu] = useState(false);
+  const [wrapEl, setWrapEl] = useState<HTMLDivElement | null>(null);
+  const [avail, setAvail] = useState(() => (typeof window === 'undefined' ? 1332 : window.innerWidth - 34));
+  useEffect(() => {
+    if (!wrapEl) return;
+    const upd = () => setAvail(Math.floor(wrapEl.clientWidth) - 2); // minus the table border
+    upd();
+    const ro = new ResizeObserver(upd);
+    ro.observe(wrapEl);
+    return () => ro.disconnect();
+  }, [wrapEl]);
 
   const view = mobile ? 'cards' : (f.get('view') ?? 'table'); // phones always get cards: a wide table is hard to read there
   const sortKey = f.get('sort') ?? 'ts';
@@ -92,16 +102,32 @@ export function Ratings() {
   if (status === 'error' || !core) return <ErrorState onRetry={retry} detail={error} />;
 
   const ctx: ColCtx = { core, rankMap: core.overall(metric), rankLabel: `${activeMetricLabel(sortKey)} rank`, selected, toggle, showRaw: showRawElo(prefs.preset, prefs.cols) };
-  const cols = colsForPreset(prefs.preset, prefs.cols);
+  const chosen = colsForPreset(prefs.preset, prefs.cols);
   // A header word must never be cut off, so each column is at least as wide as its longest word as the browser really draws it
   // (measured, not estimated), plus room for the sort arrow after the last word and a safety margin. A header may wrap
   // between words or drop its info icon to a second line, but a word is never squeezed.
-  const headWidth = (c: typeof cols[number]) => {
+  const headWidth = (c: RatingsCol) => {
     const words = colLabel(c, ctx).split(/\s+/).filter(Boolean);
     const longest = Math.max(...words.map((w) => textWidth(w)));
-    const lastWithArrow = textWidth(words[words.length - 1] ?? '') + (c.sort ? ARROW_PX : 0) + (c.tip ? ICON_PX : 0);
-    return Math.max(c.width, Math.ceil(Math.max(longest, lastWithArrow)) + HEADER_PAD_PX);
+    const deco = (c.sort ? ARROW_PX : 0) + (c.tip ? ICON_PX : 0);
+    const withDeco = textWidth(c.align === 'right' ? words[0] ?? '' : words[words.length - 1] ?? '') + deco; // the word kept together with the arrow and icon
+    return Math.max(c.width, Math.ceil(Math.max(longest, withDeco)) + HEADER_PAD_PX);
   };
+  // Not enough room? Fold columns together instead of scrolling: first Win% goes under W-L-T, then Grade goes next to Region.
+  const widthOf = (list: RatingsCol[]) => list.reduce((sum, c) => sum + headWidth(c), 0);
+  const fold = (level: number): RatingsCol[] => chosen.flatMap((c): RatingsCol[] => {
+    if (level >= 1 && c.key === 'winPct') return [];
+    if (level >= 2 && c.key === 'grade') return [];
+    if (level >= 1 && c.key === 'record' && chosen.some((x) => x.key === 'winPct')) {
+      return [{ ...c, tip: COPY.foldWinTip, cell: (t: Team) => <span className="rec">{record(t.wins, t.losses, t.ties)}<span className="subtext">{pct(t.winPct)} win</span></span> }];
+    }
+    if (level >= 2 && c.key === 'region' && chosen.some((x) => x.key === 'grade')) {
+      return [{ ...c, cell: (t: Team) => <span>{t.region}{t.grade && <span className="gchip" style={{ marginLeft: 6 }}>{gradeShort(t.grade)}</span>}</span> }];
+    }
+    return [c];
+  });
+  const level: number = widthOf(chosen) <= avail ? 0 : widthOf(fold(1)) <= avail ? 1 : 2;
+  const cols: RatingsCol[] = level === 0 ? chosen : fold(level);
   const gridCols: GridCol<Team>[] = cols.map((c) => ({
     key: c.key, header: colLabel(c, ctx), minWidth: headWidth(c), fixed: c.fixed, align: c.align, sticky: c.sticky, sortable: !!c.sort,
     tip: c.tip ? <InfoTip text={c.tip} label={`About ${colLabel(c, ctx)}`} /> : undefined,
@@ -112,7 +138,7 @@ export function Ratings() {
     f.set(k === sortKey ? { dir: sortDir === 'asc' ? 'desc' : 'asc', sort: k } : { sort: k, dir: def });
   };
   const exportCsv = () => {
-    const ex = RATINGS_COLS.filter((c) => c.csv && (c.key === 'name' || (c.virtual ? ctx.showRaw : cols.some((x) => x.key === c.key))));
+    const ex = RATINGS_COLS.filter((c) => c.csv && (c.key === 'name' || (c.csvWith ? cols.some((x) => x.key === c.csvWith) : c.virtual ? ctx.showRaw : cols.some((x) => x.key === c.key))));
     downloadCsv('recf-scout-ratings.csv', ex.map((c) => c.csvLabel ?? colLabel(c, ctx)), rows.map((t, i) => ex.map((c) => c.csv!(t, i, ctx))));
   };
   const resetAll = () => { setSelected(new Set()); f.reset({ hideProv: null } as any); };
@@ -174,7 +200,7 @@ export function Ratings() {
       {!rows.length ? (
         <EmptyState action={<button className="btn primary" onClick={resetAll}>Reset filters</button>}>{COPY.emptyTeams}</EmptyState>
       ) : view === 'table' ? (
-        <DataGrid label={`${VALUE_LABEL} ratings`} cols={gridCols} rows={rows} rowKey={(t) => t.team} density={prefs.compact ? 'compact' : 'comfy'} sortKey={sortKey} sortDir={sortDir} onSort={onSort} selected={selected} onRowClick={open} />
+        <div ref={setWrapEl}><DataGrid label={`${VALUE_LABEL} ratings`} cols={gridCols} rows={rows} rowKey={(t) => t.team} density={prefs.compact ? 'compact' : 'comfy'} sortKey={sortKey} sortDir={sortDir} onSort={onSort} selected={selected} onRowClick={open} /></div>
       ) : (
         <>
           <div className="tcards">{rows.slice(0, shown).map((t) => <TeamCard key={t.team} t={t} ctx={ctx} />)}</div>

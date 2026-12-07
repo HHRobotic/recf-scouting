@@ -127,13 +127,15 @@ export function ErrorState({ onRetry, detail }: { onRetry: () => void; detail?: 
 /** Table header cell used by every plain table. Same rule everywhere: text columns left, number columns right, and the arrow and info icon hang off the far side. */
 export function Th({ children, right, info, sort }: { children: string; right?: boolean; info?: string; sort?: { active: boolean; dir: 'asc' | 'desc'; onClick: () => void } }) {
   const words = children.split(/\s+/).filter(Boolean);
-  const last = words.pop() ?? '';
+  const edge = right ? words.shift() ?? '' : words.pop() ?? '';
   const press = sort ? { role: 'button' as const, tabIndex: 0, onClick: sort.onClick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort.onClick(); } } } : {};
+  const arrow = sort?.active ? <span className="arrow" aria-hidden="true">{sort.dir === 'asc' ? '\u25B2' : '\u25BC'}</span> : null;
+  const tip = info ? <InfoTip text={info} label={`About ${children}`} /> : null;
+  const unit = right ? <span className="tail">{tip}{arrow}{edge}</span> : <span className="tail">{edge}{arrow}{tip}</span>;
   return (
     <th className={right ? 'r' : ''} aria-sort={sort?.active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
       <span className={`hd ${sort ? 'sortable' : ''}`} {...press}>
-        {words.length > 0 && <>{words.join(' ')} </>}
-        <span className="tail">{last}{sort?.active && <span className="arrow" aria-hidden="true">{sort.dir === 'asc' ? '\u25B2' : '\u25BC'}</span>}{info && <InfoTip text={info} label={`About ${children}`} />}</span>
+        {right ? <>{unit}{words.length > 0 && <> {words.join(' ')}</>}</> : <>{words.length > 0 && <>{words.join(' ')} </>}{unit}</>}
       </span>
     </th>
   );

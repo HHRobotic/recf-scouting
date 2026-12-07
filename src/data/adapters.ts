@@ -143,7 +143,7 @@ export function toEvent(r: Raw): EventInfo {
  */
 const side = (s: Raw | undefined): MatchSide => ({
   score: num(s?.score),
-  teams: (s?.teams ?? []).map((t: Raw) => ({ code: String(t.code ?? t.number ?? ''), name: str(t.name) ?? '', sitting: bool(t.sitting), eloDelta: num(t.elo_delta), eloAfter: num(t.elo_after) })).reverse(),
+  teams: (s?.teams ?? []).map((t: Raw) => ({ code: String(t.code ?? t.number ?? ''), name: str(t.name) ?? '', sitting: bool(t.sitting), eloDelta: num(t.elo_delta), eloAfter: num(t.elo_after), eloBefore: num(t.elo_before) })).reverse(),
 });
 export function toEventDetail(r: Raw): EventDetail {
   const info = toEvent(r);

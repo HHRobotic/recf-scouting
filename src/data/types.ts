@@ -85,7 +85,7 @@ export interface EventInfo {
 
 export interface MatchSide {
   score: number | null;
-  teams: { code: string; name: string; sitting: boolean; eloDelta: number | null; eloAfter: number | null }[];
+  teams: { code: string; name: string; sitting: boolean; eloDelta: number | null; eloAfter: number | null; /** Raw Elo going into this match. */ eloBefore?: number | null }[];
 }
 export interface EventMatch {
   division: string | null;

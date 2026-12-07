@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://scout.cozmotic.com/ratings</loc>
+  </url>
+  <url>
+    <loc>https://scout.cozmotic.com/solo</loc>
+  </url>
+  <url>
+    <loc>https://scout.cozmotic.com/teams</loc>
+  </url>
+  <url>
+    <loc>https://scout.cozmotic.com/events</loc>
+  </url>
+  <url>
+    <loc>https://scout.cozmotic.com/stats</loc>
+  </url>
+  <url>
+    <loc>https://scout.cozmotic.com/compare</loc>
+  </url>
+  <url>
+    <loc>https://scout.cozmotic.com/predict</loc>
+  </url>
+  <url>
+    <loc>https://scout.cozmotic.com/about</loc>
+  </url>
+</urlset>

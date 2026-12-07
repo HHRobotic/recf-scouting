@@ -39,7 +39,10 @@ function Top({ title, tip, children }: { title: string; tip?: string; children: 
 }
 
 export function Stats() {
-  useTitle(`Stats | ${SITE_NAME}`);
+  useTitle(
+    'RECF Competition Statistics | RECF Scouting',
+    'Analyze RECF competition statistics, team performance, and scoring trends.'
+  );
   const { status, core, error, retry } = useData();
   const [allowAll, setAllowAll] = useState(false);
   const { events, listLoading, missing } = useStatsFiles([], false); // region list only

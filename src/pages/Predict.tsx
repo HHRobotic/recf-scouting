@@ -16,7 +16,9 @@ const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number =>
 const p = (x: number | null) => (x == null ? '\u2014' : `${Math.round(x * 100)}%`);
 
 export function Predict() {
-  useTitle(`Match Predictor | ${SITE_NAME}`);
+  useTitle('RECF Match Predictor | RECF Scouting',
+    'Predict RECF robotics match outcomes using team ratings and performance data.'
+  );
   const { status, core, error, retry } = useData();
   const { get, set } = useParams2();
   const red = slots(get('red')), blue = slots(get('blue'));

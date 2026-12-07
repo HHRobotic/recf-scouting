@@ -59,7 +59,16 @@ export function EventPage() {
   const mobile = useIsMobile();
   const projectionsOn = useProjectionsOn();
   const d = res.data;
-  useTitle(d ? `${d.name} | ${SITE_NAME}` : `Event | ${SITE_NAME}`);
+  
+useTitle(
+  d
+    ? `${d.name} | RECF Robotics Event | ${SITE_NAME}`
+    : `Event | ${SITE_NAME}`,
+  d
+    ? `Explore ${d.name}, a RECF robotics competition${d.city ? ` in ${d.city}` : ''}${d.region ? `, ${d.region}` : ''}${d.country ? `, ${d.country}` : ''}. View ${d.teams} participating teams, event standings, match results, team statistics, Elo ratings, and Solo Challenge scores on RECF Scouting.`
+    : 'Explore RECF robotics competitions, participating teams, event standings, match results, and competition statistics.'
+);
+
   useEffect(() => { setTab(null); setDivision(''); setRound(''); }, [id]);
   const standings = useMemo(() => (d ? computeStandings(d) : []), [d]);
   const calls = useMemo(() => (d ? callsByMatch(d) : new Map<string, MatchCall>()), [d]);

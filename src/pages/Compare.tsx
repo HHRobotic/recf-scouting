@@ -16,7 +16,9 @@ import { nf, pct, record } from '../lib/format';
 import { useParams2, useTitle } from '../lib/hooks';
 
 export function Compare() {
-  useTitle(`Compare | ${SITE_NAME}`);
+  useTitle('Compare RECF Teams \| RECF Scouting',
+    'Compare RECF robotics teams using ratings, performance statistics, and competition results.'
+  );
   const { status, core, error, retry } = useData();
   const { get, set } = useParams2();
   const nav = useNavigate();

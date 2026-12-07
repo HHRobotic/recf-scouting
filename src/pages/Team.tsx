@@ -171,7 +171,16 @@ export function TeamPage() {
   const detail = useResource(t ? () => loadTeamDetail(t.team) : null, [t?.team, version]);
   const upcoming = useUpcomingEvents(t, detail.data, detail.loading);
   const files = useTeamEventFiles(detail.data, version);
-  useTitle(t ? `${t.team} ${t.name} on ${SITE_NAME}` : `Team | ${SITE_NAME}`);
+  
+useTitle(
+  t
+    ? `${t.team} ${t.name} | RECF Team Profile | ${SITE_NAME}`
+    : `Team Profile | ${SITE_NAME}`,
+  t
+    ? `Explore RECF robotics team ${t.team}${t.name ? `, ${t.name}` : ''} from ${t.region}${t.grade ? ` (${t.grade})` : ''}. View team ratings, Elo, TrueSkill, competition record, ${t.events} events, ${t.matches} matches, and Solo Challenge performance on RECF Scouting.`
+    : 'Explore RECF robotics team profiles, competition ratings, Elo rankings, match history, and Solo Challenge performance.'
+);
+
   useEffect(() => { if (t) pushRecent(t.team, RECENT_MAX); }, [t]);
   useEffect(() => setTab('overview'), [code]);
 

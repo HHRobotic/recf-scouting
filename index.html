@@ -1,19 +1,89 @@
+
 <!doctype html>
 <html lang="en" data-theme="night">
   <head>
-    <meta name="google-site-verification" content="sn1T7ggaxNmOT6YdU7344tTYk0arESAd5_1lW8pC7Hs" />
+    <!-- Google Search Console Verification -->
+    <meta
+      name="google-site-verification"
+      content="sn1T7ggaxNmOT6YdU7344tTYk0arESAd5_1lW8pC7Hs"
+    />
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>RECF Scouting</title>
-    <meta name="description" content="Team ratings, solo scores, and event results for RECF Achieve, all in one place." />
-    <meta property="og:title" content="RECF Scouting" />
-    <meta property="og:description" content="Team ratings, solo scores, and event results for RECF Achieve, all in one place." />
+
+    <!-- Primary SEO -->
+    <title>RECF Scouting | RECF Analytics</title>
+    <meta
+      name="description"
+      content="Independent RECF robotics competition scouting and analytics. Explore team rankings, Elo ratings, Solo scores, event results, performance statistics, team comparisons, and match predictions."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="RECF Scouting" />
+    <meta name="application-name" content="RECF Scouting" />
+
+    <!-- Canonical URL -->
+    <link
+      rel="canonical"
+      href="https://scout.cozmotic.com/"
+    />
+
+    <!-- Discord / Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://recf-scouting.pages.dev" />
-    <link rel="canonical" href="https://recf-scouting.pages.dev" />
-    <meta property="og:image" content="https://recf-scouting.pages.dev/social.svg" />
+    <meta property="og:site_name" content="RECF Scouting" />
+    <meta
+      property="og:title"
+      content="RECF Scouting | RECF Analytics"
+    />
+    <meta
+      property="og:description"
+      content="Independent RECF robotics competition scouting and analytics. Explore team rankings, Elo ratings, Solo scores, event results, performance statistics, team comparisons, and match predictions."
+    />
+    <meta property="og:url" content="https://scout.cozmotic.com/" />
+    <meta
+      property="og:image"
+      content="https://scout.cozmotic.com/social.svg"
+    />
+    <meta
+      property="og:image:alt"
+      content="RECF Scouting - RECF Robotics Competition Analytics"
+    />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="RECF Scouting | RECF Analytics"
+    />
+    <meta
+      name="twitter:description"
+      content="Independent RECF robotics competition scouting and analytics. Explore team rankings, Elo ratings, Solo scores, event results, performance statistics, team comparisons, and match predictions."
+    />
+    <meta
+      name="twitter:image"
+      content="https://scout.cozmotic.com/social.svg"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="RECF Scouting - RECF Robotics Competition Analytics"
+    />
+
+    <!-- Browser -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#0E0D13" />
+
+    <!-- Structured Data for Google -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "RECF Scouting",
+        "alternateName": "RECF Scouting",
+        "url": "https://scout.cozmotic.com/",
+        "description": "Independent RECF robotics competition scouting and analytics, including team rankings, Elo ratings, Solo scores, and event results."
+      }
+    </script>
+
     <script>
       // Set the theme before first paint so there is no flash.
       (function () {
@@ -21,11 +91,13 @@
           var s = localStorage.getItem('scout.theme');
           s = s ? JSON.parse(s) : 'system';
           var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          document.documentElement.dataset.theme = s === 'night' || s === 'paper' ? s : dark ? 'night' : 'paper';
+          document.documentElement.dataset.theme =
+            s === 'night' || s === 'paper' ? s : dark ? 'night' : 'paper';
         } catch (e) {}
       })();
     </script>
   </head>
+
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

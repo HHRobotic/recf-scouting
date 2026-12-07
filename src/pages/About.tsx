@@ -17,7 +17,7 @@ const SECTIONS: { id: string; title: string; body: string }[] = [
 ];
 
 export function About() {
-  useTitle(`About and method | ${SITE_NAME}`);
+  useTitle('About RECF Scouting | RECF Analytics', 'Learn about RECF Scouting\'s independent ratings, Elo calculations, statistics, and data methodology.');
   const { meta } = useData();
   return (
     <div style={{ maxWidth: 760 }}>

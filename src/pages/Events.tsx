@@ -28,7 +28,10 @@ const days = (e: EventInfo) => {
 };
 
 export function Events() {
-  useTitle(`Events | ${SITE_NAME}`);
+  useTitle(
+    'RECF Events | RECF Scouting',
+    'Explore RECF robotics competitions, event results, and participating teams.'
+  );
   const { status, error, retry, meta } = useData();
   const res = useResource(loadEvents, [meta?.version]);
   const { get, set } = useParams2();

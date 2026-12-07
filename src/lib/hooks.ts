@@ -36,9 +36,60 @@ export function useDebounced<T>(v: T, ms = 120) {
   return d;
 }
 
-export function useTitle(t: string) {
-  useEffect(() => { document.title = t; const og = document.querySelector('meta[property="og:title"]'); og?.setAttribute('content', t); }, [t]);
+
+
+export function useTitle(
+  title: string,
+  description = 'Independent RECF robotics competition scouting and analytics. Explore team rankings, Elo ratings, Solo scores, event results, and performance statistics.'
+) {
+  useEffect(() => {
+    const url = window.location.origin + window.location.pathname;
+
+    document.title = title;
+
+    const setMeta = (
+      selector: string,
+      attribute: string,
+      value: string
+    ) => {
+      let element = document.querySelector<HTMLMetaElement>(selector);
+
+      if (!element) {
+        element = document.createElement('meta');
+        document.head.appendChild(element);
+      }
+
+      element.setAttribute(attribute, value);
+    };
+
+    // Google SEO
+    setMeta('meta[name="description"]', 'content', description);
+    setMeta('meta[name="robots"]', 'content', 'index, follow');
+
+    // Discord, Facebook, and other Open Graph platforms
+    setMeta('meta[property="og:title"]', 'content', title);
+    setMeta('meta[property="og:description"]', 'content', description);
+    setMeta('meta[property="og:url"]', 'content', url);
+
+    // Twitter / X
+    setMeta('meta[name="twitter:title"]', 'content', title);
+    setMeta('meta[name="twitter:description"]', 'content', description);
+
+    // Canonical URL
+    let canonical = document.querySelector<HTMLLinkElement>(
+      'link[rel="canonical"]'
+    );
+
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+
+    canonical.href = url;
+  }, [title, description]);
 }
+
 
 export function useClickOutside(ref: React.RefObject<HTMLElement>, on: () => void, active: boolean) {
   useEffect(() => {

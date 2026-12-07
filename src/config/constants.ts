@@ -1,7 +1,7 @@
 // Every tunable number and name lives here. Change it once, it changes everywhere.
 
 export const SITE_NAME = 'RECF Scouting';
-export const SITE_URL = 'https://recf-scouting.pages.dev';
+export const SITE_URL = 'https://scout.cozmotic.com';
 /** The wordmark is drawn from SITE_NAME: first word muted, the rest in the accent color. */
 export const [SITE_WORD_A, ...SITE_REST] = SITE_NAME.split(' ');
 export const SITE_WORD_B = SITE_REST.join(' ');

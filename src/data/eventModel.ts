@@ -79,13 +79,31 @@ export interface MatchCall {
   /** Red's chance, as the model called it before the match. */
   p: number; pLong: number; pEvent: number | null; weight: number;
   winner: 'red' | 'blue' | null;
+  /** Score projected before the match, and what was actually scored. */
+  proj: { red: number; blue: number }; final: { red: number; blue: number };
   /** Null for a tie, or a 50/50 call. */
   correct: boolean | null; correctLong: boolean | null;
+}
+
+/** Projected score from a win chance: the usual match total, split by a margin. MARGIN was fitted on real matches (Elo only). */
+export function projectScore(p: number, total = TYPICAL_TOTAL) {
+  const margin = MARGIN_PER_CHANCE * (p - 0.5);
+  return { red: Math.round((total + margin) / 2), blue: Math.round((total - margin) / 2) };
+}
+export const TYPICAL_TOTAL = 100;
+const MARGIN_PER_CHANCE = 346;
+
+/** 1 for calling the winner, however far off the score was. A miss earns up to half, for a close score or a low-confidence call. */
+export function callPoints(c: MatchCall) {
+  if (c.correct) return 1;
+  const off = Math.abs((c.proj.red - c.proj.blue) - (c.final.red - c.final.blue));
+  return 0.5 * Math.max(0, 1 - off / 50, 1 - 2 * Math.abs(c.p - 0.5));
 }
 
 export function backtestMatches(ev: EventDetail): MatchCall[] {
   const tracker = new FormTracker();
   const calls: MatchCall[] = [];
+  let sum = 0, count = 0;
   for (const m of orderMatches(ev.matchList)) {
     if (!isScored(m)) continue;
     const reds = m.red.teams.map((t) => t.eloBefore), blues = m.blue.teams.map((t) => t.eloBefore);
@@ -96,9 +114,11 @@ export function backtestMatches(ev: EventDetail): MatchCall[] {
       const side = (p: number) => (p > 0.5 ? 'red' : p < 0.5 ? 'blue' : null);
       calls.push({
         id: m.id, name: m.name, round: m.round, p: b.p, pLong, pEvent: b.pEvent, weight: b.weight, winner,
+        proj: projectScore(b.p, count ? sum / count : TYPICAL_TOTAL), final: { red: m.red.score!, blue: m.blue.score! },
         correct: winner && side(b.p) ? side(b.p) === winner : null, correctLong: winner && side(pLong) ? side(pLong) === winner : null,
       });
     }
+    sum += m.red.score! + m.blue.score!; count++;
     tracker.add(m); // only now: later matches may learn from this one
   }
   return calls;
@@ -110,6 +130,8 @@ export interface Accuracy {
   all: Tally; allLong: Tally; quals: Tally; playoffs: Tally;
   /** Calls made with at least 70% confidence either way. */
   confident: Tally;
+  /** Average of callPoints over decided calls, 0 to 1. */
+  score: number | null;
   /** Mean squared error of the win chances (lower is better; 0.25 is a coin flip). */
   brier: number | null; brierLong: number | null;
 }
@@ -119,6 +141,7 @@ export function summarizeCalls(calls: MatchCall[]): Accuracy {
   const decided = calls.filter((c) => c.winner && c.correct != null);
   const brier = (f: (c: MatchCall) => number) => (decided.length ? decided.reduce((a, c) => a + (f(c) - (c.winner === 'red' ? 1 : 0)) ** 2, 0) / decided.length : null);
   return {
+    score: decided.length ? decided.reduce((a, c) => a + callPoints(c), 0) / decided.length : null,
     called: calls.length, decided: decided.length, ties: calls.filter((c) => !c.winner).length,
     all: tally(calls, (c) => c.correct), allLong: tally(calls, (c) => c.correctLong),
     quals: tally(calls.filter((c) => c.round === 2), (c) => c.correct), playoffs: tally(calls.filter((c) => c.round > 2), (c) => c.correct),

@@ -18,6 +18,7 @@ export function AccuracyCard({ a }: { a: Accuracy }) {
       <h3 style={{ marginBottom: 10 }}>{COPY.accuracyTitle} <InfoTip text={COPY.accuracyTip} label="About these accuracy numbers" /></h3>
       <div className="stat-row" style={{ marginBottom: 8 }}>
         <Tile label="Matches called right" value={pct(a.all)} sub={frac(a.all)} />
+        {a.score != null && <Tile label="Accuracy score" value={`${Math.round(a.score * 100)}`} sub="out of 100. Right winner scores full; close or unsure misses score part" />}
         <Tile label="Qualification" value={pct(a.quals)} sub={frac(a.quals)} />
         <Tile label="Playoffs" value={pct(a.playoffs)} sub={frac(a.playoffs)} />
         <Tile label="Confident calls (70%+)" value={pct(a.confident)} sub={frac(a.confident)} />

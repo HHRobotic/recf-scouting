@@ -15,6 +15,10 @@ export function ProjectionToggle() {
   );
 }
 
+function ChanceBar({ red }: { red: number }) {
+  return <span role="img" aria-label={`Red ${red}%, Blue ${100 - red}%`} style={{ display: 'flex', flexBasis: '100%', height: 5, borderRadius: 3, overflow: 'hidden' }}><i style={{ width: `${red}%`, background: 'var(--side-red)' }} /><i style={{ flex: 1, background: 'var(--side-blue)' }} /></span>;
+}
+
 export function ProjectionMissing() {
   return <div className="proj"><span className="proj-tag">Projection</span><span className="muted">{COPY.projectionMissing}</span></div>;
 }
@@ -31,6 +35,7 @@ export function ProjectionLine({ p, mine }: { p: Projection; mine?: 'red' | 'blu
   return (
     <div className="proj" aria-label="Projection, an estimate">
       <span className="proj-tag">Projection</span>
+      <ChanceBar red={p.redWin} />
       {mine ? <span><b className={`num ${me.w >= 50 ? 'fav' : ''}`}>~{me.w}%</b> win chance</span>
         : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">~{p.redWin}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">~{p.blueWin}%</b></span>}
       {score}
@@ -50,9 +55,11 @@ export function PredictionLine({ call, mine }: { call: MatchCall; mine?: 'red' |
   return (
     <div className="proj" aria-label="Prediction made before the match">
       <span className="proj-tag">Predicted</span>
+      <ChanceBar red={redPct} />
       {mine
         ? <span><b className="num">{mine === 'red' ? redPct : 100 - redPct}%</b> win chance</span>
         : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">{redPct}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">{100 - redPct}%</b></span>}
+      <span>~{mine === 'blue' ? call.proj.blue : call.proj.red} to ~{mine === 'blue' ? call.proj.red : call.proj.blue}, off by {Math.abs(call.proj.red - call.final.red) + Math.abs(call.proj.blue - call.final.blue)} points</span>
       <span className={`chip ${call.correct ? 'ok' : call.correct === false ? 'warn' : ''}`}>{result}</span>
       {call.weight > 0 && <span className="muted">{Math.round(call.weight * 100)}% from this event</span>}
       <InfoTip text={COPY.predictionTip} label="About this prediction" />

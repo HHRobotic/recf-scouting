@@ -1,6 +1,6 @@
 import { normCode, type Core } from './derive';
-import { backtestMatches, blendWithEvent, trackerFor, type FormTracker, type MatchCall } from './eventModel';
-import { predict, scoreEstimate } from './predict';
+import { backtestMatches, blendWithEvent, trackerFor, projectScore, type FormTracker, type MatchCall } from './eventModel';
+import { predict } from './predict';
 import type { EventDetail, Team } from './types';
 
 export interface Projection {
@@ -31,10 +31,9 @@ export function projectMatch(core: Core, red: string[], blue: string[], ev?: Eve
   const blend = ev ? blendWithEvent(p.red, red, blue, eventTracker(ev)) : null;
   const redWin = Math.round((blend ? blend.p : p.red) * 100);
   let score = p.score;
-  if (ev && blend && blend.weight > 0) {
-    const stats = new Map(ev.teamStats.map((s) => [s.team, s]));
-    const adjust = (t: Team): Team => { const s = stats.get(t.team); return !s || s.opr == null || s.dpr == null || t.oprAvg == null || t.dprAvg == null ? t : { ...t, oprAvg: (1 - blend.weight) * t.oprAvg + blend.weight * s.opr, dprAvg: (1 - blend.weight) * t.dprAvg + blend.weight * s.dpr }; };
-    score = scoreEstimate(rs.map(adjust), bs.map(adjust)) ?? p.score;
+  if (ev) {
+    const done = ev.matchList.filter((m) => m.red.score != null && m.blue.score != null && m.red.score + m.blue.score > 0);
+    score = projectScore(redWin / 100, done.length ? done.reduce((a, m) => a + m.red.score! + m.blue.score!, 0) / done.length : undefined);
   }
   return { redWin, blueWin: 100 - redWin, redScore: score ? Math.round(score.red) : null, blueScore: score ? Math.round(score.blue) : null, confidence: p.confidence, eventWeight: blend?.weight ?? 0 };
 }

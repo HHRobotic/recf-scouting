@@ -1,3 +1,4 @@
+import { PlacementCard } from '../components/Placement';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SITE_NAME, VALUE_LABEL } from '../config/constants';
@@ -137,6 +138,7 @@ useTitle(
       <div className="page-head"><div><div className="row wrap"><h1>{d.name}</h1>{statusChip(d)}</div>
         <p>{[fmtRange(d.start, d.end), [d.city, d.country].filter(Boolean).join(', '), d.region, d.teams ? `${d.teams} teams` : null].filter(Boolean).join(' \u00B7 ')}</p></div>
         {FEATURES.printSheet && teamCodes.length > 0 && <button className="btn no-print" onClick={() => window.print()} title={COPY.printHint}><Icon name="print" size={15} /> Print scouting sheet</button>}</div>
+      {d.registered.length >= 4 && !d.matchList.some((m) => m.scored) && <PlacementCard teams={d.registered.flatMap((t) => core.byCode.get(normCode(t.code)) ?? [])} />}
       <Tabs tabs={tabs} value={active} onChange={setTab} />
 
       {active === 'standings' && (

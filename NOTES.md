@@ -1,0 +1,3 @@
+- Backend: keep 10-minute updates with as few RECF API calls as possible (results appear only after an event ends, so do not refetch finished or far-off events).
+- No clear RECF API terms were found; say so in the data README.
+- Model test (train on earlier dates): Elo alone 62-64% correct, Elo + record + experience 65-68%. Used only in the qualification forecast so far.

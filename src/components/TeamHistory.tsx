@@ -30,7 +30,12 @@ export function playOrder(detail: TeamDetail) {
     || (a.scheduled ?? '').localeCompare(b.scheduled ?? '');
 }
 /** A scheduled match that never got played and is long past is stale schedule data, not something to show. */
-const isStaleUnplayed = (m: Match) => !m.scored && !!m.scheduled && Date.now() - Date.parse(m.scheduled) > STALE_UNPLAYED_DAYS * 86_400_000;
+function isStaleUnplayed(m: Match, detail: TeamDetail) {
+  if (m.scored) return false;
+  // Matches with no time at all are aged by their event's start date.
+  const when = m.scheduled ?? detail.events.find((e) => e.eventId === m.eventId)?.start;
+  return !!when && Date.now() - Date.parse(when) > STALE_UNPLAYED_DAYS * 86_400_000;
+}
 const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
 
 /** Elo over time. Uses the rating after every match when published, otherwise the rating after each event. */
@@ -74,7 +79,7 @@ function Alliance({ label, codes, deltas, self }: { label: string; codes: string
 export function MatchHistory({ detail, team, files }: { detail: TeamDetail | null; team: Team; files: Map<string, EventDetail> | null }) {
   const [ev, setEv] = useState('');
   const [round, setRound] = useState('');
-  const list = useMemo(() => (detail ? [...detail.matches].filter((m) => !isStaleUnplayed(m)).sort(playOrder(detail)).reverse() : []), [detail]);
+  const list = useMemo(() => (detail ? [...detail.matches].filter((m) => !isStaleUnplayed(m, detail)).sort(playOrder(detail)).reverse() : []), [detail]);
   if (!detail || !detail.matches.length) {
     return <EmptyState title={COPY.emptyMatches}>{!detail && <span style={{ maxWidth: 440 }}>{COPY.matchHistoryMissing}</span>}</EmptyState>;
   }
@@ -136,7 +141,7 @@ function MatchRow({ m, team, files }: { m: Match; team: Team; files: Map<string,
 
 /** Upcoming events and scheduled matches for the Overview tab. Renders nothing when there are none. */
 export function UpcomingCard({ events, detail, team, loading, files }: { events: UpcomingEvent[]; detail: TeamDetail | null; team: Team; loading: boolean; files: Map<string, EventDetail> | null }) {
-  const matches = (detail ? detail.matches : []).filter((m) => !m.scored && !isStaleUnplayed(m)).sort(detail ? playOrder(detail) : () => 0).slice(0, 6);
+  const matches = (detail ? detail.matches : []).filter((m) => !m.scored && !isStaleUnplayed(m, detail!)).sort(detail ? playOrder(detail) : () => 0).slice(0, 6);
   if (!events.length && !matches.length) return loading ? null : null;
   return (
     <div className="card" style={{ marginBottom: 14 }}>

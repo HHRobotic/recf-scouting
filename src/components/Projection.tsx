@@ -34,7 +34,7 @@ export function ProjectionLine({ p, mine }: { p: Projection; mine?: 'red' | 'blu
       {mine ? <span><b className={`num ${me.w >= 50 ? 'fav' : ''}`}>~{me.w}%</b> win chance</span>
         : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">~{p.redWin}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">~{p.blueWin}%</b></span>}
       {score}
-      <span className="muted">{p.confidence} confidence{p.eventWeight > 0 ? `, event form ${Math.round(p.eventWeight * 100)}%` : ''}</span>
+      <span className="muted">{p.confidence} confidence{p.eventWeight > 0 ? `, ${Math.round(p.eventWeight * 100)}% from this event` : ''}</span>
       <InfoTip text={COPY.projectionTip} label="About projections" />
     </div>
   );
@@ -54,7 +54,7 @@ export function PredictionLine({ call, mine }: { call: MatchCall; mine?: 'red' |
         ? <span><b className="num">{mine === 'red' ? redPct : 100 - redPct}%</b> win chance</span>
         : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">{redPct}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">{100 - redPct}%</b></span>}
       <span className={`chip ${call.correct ? 'ok' : call.correct === false ? 'warn' : ''}`}>{result}</span>
-      {call.weight > 0 && <span className="muted">event form {Math.round(call.weight * 100)}%</span>}
+      {call.weight > 0 && <span className="muted">{Math.round(call.weight * 100)}% from this event</span>}
       <InfoTip text={COPY.predictionTip} label="About this prediction" />
     </div>
   );

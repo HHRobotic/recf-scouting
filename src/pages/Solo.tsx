@@ -63,11 +63,6 @@ function SoloCard({ s, index, tied, max }: { s: SoloRow; index: number; tied: bo
       </div>
       <div className="split" role="img" aria-label={`Coding ${s.coding}, driving ${s.driving}`} style={{ width: `${(s.score / max) * 100}%`, marginTop: 8 }}><i className="c" style={{ width: `${(s.coding / s.score) * 100}%` }} /><i className="d" style={{ width: `${(s.driving / s.score) * 100}%` }} /></div>
       <div className="tcard-stats"><span>Coding <b>{s.coding}</b></span><span>Driving <b>{s.driving}</b></span><span className="muted">#{index + 1} in this list</span></div>
-      <details>
-        <summary>Best, 2nd and 3rd results</summary>
-        <div className="kv"><span>Region</span><span>{s.eventRegion || '\u2014'}</span><span>Best event</span><span>{s.event ?? '\u2014'}</span></div>
-        <Breakdown s={s} />
-      </details>
     </div>
   );
 }

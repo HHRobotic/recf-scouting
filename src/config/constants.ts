@@ -32,8 +32,8 @@ export const STALE_AFTER_MINUTES = 60;
 export const POLL_MS = 30_000;
 export const POLL_CSV_MS = 120_000;
 
-/** A scheduled match that is still unplayed this many days after its time is hidden from a team's profile. */
-export const STALE_UNPLAYED_DAYS = 3;
+/** A scheduled match that is still unplayed this many days after its time (1 day = 24 hours) is hidden from a team's profile. */
+export const STALE_UNPLAYED_DAYS = 1;
 /**
  * Only Worlds-qualifying events (state and regional championships, signature events) and the World Championship play a best-of-three final.
  * Every other event has a single final match. This is tested against the event's level and name; if more than one final match was

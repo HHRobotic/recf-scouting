@@ -1,3 +1,4 @@
+import { ModelAccuracy } from '../components/ModelAccuracy';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SITE_NAME, VALUE_LABEL } from '../config/constants';
@@ -72,6 +73,7 @@ export function Stats() {
 
       {f.grade && <p className="muted" style={{ fontSize: 12.5, margin: '-4px 0 10px' }}>{COPY.statsGradeNote}</p>}
 
+      <ModelAccuracy />
       {view === 'compare' && <RegionCompare regions={regions} core={core} grade={grade} picked={picked} onPick={(v) => f.set({ regions: v.join('|') || null })} />}
 
       {needChoice && (

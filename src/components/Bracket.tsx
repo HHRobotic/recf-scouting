@@ -10,18 +10,21 @@ const CARD_MIN = 188, CARD_MAX = 360, GAP_MIN = 40, H = 70, ROW = 88, HEAD = 30;
 const teamList = (codes: string[], sur: string[], watch: string[]) =>
   codes.map((c) => <span key={c}><TeamLink code={c} className={watch.includes(c) ? 'watched' : ''}>{c}</TeamLink>{sur.includes(c) && <Surrogate />}</span>);
 
-function Side({ al, win, watch, multi, seed }: { al: BAlliance; win: boolean; watch: string[]; multi: boolean; seed: number | null }) {
+const SHORT: Record<number, string> = { 0: 'Win', 6: 'R16', 3: 'QF', 4: 'SF', 5: 'Final' };
+
+function Side({ al, win, watch, multi, seed, proj }: { al: BAlliance; win: boolean; watch: string[]; multi: boolean; seed: number | null; proj?: number }) {
   return (
     <div className={`bk-side ${al.side} ${win ? 'win' : ''}`}>
       <span className="bk-c" aria-label={al.side === 'red' ? 'Red' : 'Blue'}>{al.side === 'red' ? 'R' : 'B'}</span>
       {seed != null && <span className="bk-seed" title={`Seed ${seed}`}>{seed}</span>}
       <span className="bk-teams">{teamList(al.teams, al.surrogates, watch)}</span>
+      {proj != null && <span className="muted" style={{ fontSize: 10.5 }} title="Projected finish before the playoffs began, an estimate">~{SHORT[proj]}</span>}
       <span className="bk-score num" title={al.points.join(', ')}>{multi ? al.wins : al.points[0] ?? '\u2014'}</span>
     </div>
   );
 }
 
-function Card({ s, x, y, w, watch, onOpen }: { s: BSeries; x: number; y: number; w: number; watch: string[]; onOpen: () => void }) {
+function Card({ s, x, y, w, watch, onOpen, proj }: { proj?: Map<number, number>; s: BSeries; x: number; y: number; w: number; watch: string[]; onOpen: () => void }) {
   const multi = s.games > 1;
   return (
     <div className={`bk-card ${multi ? 'multi' : ''}`} style={{ left: x, top: y, width: w, height: H }} role="group" aria-label={`${s.label}: ${s.a.teams.join(' ')} versus ${s.b.teams.join(' ')}`}
@@ -30,8 +33,8 @@ function Card({ s, x, y, w, watch, onOpen }: { s: BSeries; x: number; y: number;
         {s.label}
         {multi && <button type="button" className="bk-more" onClick={(e) => { e.stopPropagation(); onOpen(); }} aria-label={`Show all ${s.games} matches for ${s.label}`}>{s.games} matches{s.ties ? `, ${s.ties} tie${s.ties > 1 ? 's' : ''}` : ''}</button>}
       </span>
-      <Side al={s.a} win={s.winner === 'a'} watch={watch} multi={multi} seed={s.seedA} />
-      <Side al={s.b} win={s.winner === 'b'} watch={watch} multi={multi} seed={s.seedB} />
+      <Side al={s.a} win={s.winner === 'a'} watch={watch} multi={multi} seed={s.seedA} proj={proj?.get(s.seedA ?? -1)} />
+      <Side al={s.b} win={s.winner === 'b'} watch={watch} multi={multi} seed={s.seedB} proj={proj?.get(s.seedB ?? -1)} />
     </div>
   );
 }
@@ -76,7 +79,7 @@ function SeriesDialog({ s, onClose, watch }: { s: BSeries; onClose: () => void; 
  * Columns are spread across the full width: the first sits on the left edge and the last on the right edge.
  * Cards for a slot that took several matches open a list of all of them.
  */
-export function Bracket({ matches }: { matches: EventMatch[] }) {
+export function Bracket({ matches, projected }: { matches: EventMatch[]; projected?: Map<number, number> }) {
   const bracket = useMemo(() => buildBracket(matches), [matches]);
   const watch = watchStore.useValue();
   const box = useRef<HTMLDivElement>(null);
@@ -124,7 +127,7 @@ export function Bracket({ matches }: { matches: EventMatch[] }) {
             <span className="bk-teams">{(() => { const sd = nodeById.get(g.toNode)!.series; const seed = g.slot === 0 ? sd.seedA : sd.seedB; return <>{seed != null && <span className="bk-seed" title={`Seed ${seed}`}>{seed}</span>}{teamList(g.teams, [], watch)}</>; })()}</span>
           </div>
         ))}
-        {nodes.map((nd) => <Card key={nd.id} s={nd.series} x={px(nd.col)} y={py(nd.row)} w={cardW} watch={watch} onOpen={() => setOpen(nd.series)} />)}
+        {nodes.map((nd) => <Card proj={projected} key={nd.id} s={nd.series} x={px(nd.col)} y={py(nd.row)} w={cardW} watch={watch} onOpen={() => setOpen(nd.series)} />)}
       </div>
       {open && <SeriesDialog s={open} onClose={() => setOpen(null)} watch={watch} />}
     </div>

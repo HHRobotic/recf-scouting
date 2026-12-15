@@ -107,7 +107,7 @@ export const COPY = {
   alliancesEmpty: 'No playoff alliances yet. They appear here once playoff matches are posted.',
   alliancesIntro: (n: number, finalWins: number) => `${n} alliances in seed order, captain first. Title chance is each alliance's chance to win the whole bracket, from the match predictor played out against every opponent it could meet. Finished matches count as certain. The finals are ${finalWins === 2 ? 'best of three' : 'a single match'} at this event.`,
   allianceTitleTip: 'Chance this alliance wins the whole bracket. The match predictor is played out over every opponent it could face, so the chances of all alliances add up to 100%. It updates as playoff matches finish.',
-  allianceAvgTip: 'Average of the three or two team ratings in the alliance.',
+  allianceAvgTip: 'Average of the two team ratings in the alliance.',
   allianceCombinedTip: 'Team stats added together, since an alliance scores with all of its teams.',
   upcomingTitle: 'Upcoming',
   upcomingNone: 'No upcoming events or scheduled matches found for this team.',

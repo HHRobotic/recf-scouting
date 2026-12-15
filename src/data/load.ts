@@ -130,3 +130,7 @@ export const loadTeamDetail = (code: string) =>
     const f = await detail(`teams/${encodeURIComponent(safe)}.json`);
     return f ? toTeamDetail(f) : null;
   });
+
+export interface AccuracyRow { region: string; matches: number; model: number; elo: number }
+export const loadAccuracy = () =>
+  once<{ overall: AccuracyRow; regions: AccuracyRow[] } | null>('accuracy', async () => (jsonMode ? ((await detail('accuracy.json')) as any) : null));

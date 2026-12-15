@@ -52,3 +52,10 @@ export function computeStandings(d: EventDetail): Standing[] {
   return out;
 }
 
+
+/** In playoffs the captain is the alliance's higher ranked team. The data's own order varies by event, so it is set from the standings. */
+export function captainsFirst(d: EventDetail): EventDetail {
+  const rank = new Map(computeStandings(d).map((r) => [r.team, r.rank]));
+  const sort = (s: EventDetail['matchList'][number]['red']) => ({ ...s, teams: [...s.teams].sort((a, b) => (rank.get(a.code) ?? 1e6) - (rank.get(b.code) ?? 1e6)) });
+  return { ...d, matchList: d.matchList.map((m) => ([3, 4, 5, 6].includes(m.round) ? { ...m, red: sort(m.red), blue: sort(m.blue) } : m)) };
+}

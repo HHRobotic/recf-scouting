@@ -155,7 +155,7 @@ export function summarizeCalls(calls: MatchCall[]): Accuracy {
 // ---------------------------------------------------------------------------------------------------------------------------
 
 export interface AllianceLookBack {
-  rows: { seed: number; teams: string[]; predictedChance: number; expectedWins: number; actualWins: number; finish: string }[];
+  rows: { seed: number; teams: string[]; predictedChance: number; projected: number; expectedWins: number; actualWins: number; finish: string }[];
   /** True once the final has been decided, so the accuracy numbers mean something. */
   complete: boolean;
   champion: { seed: number; chance: number; rank: number } | null;
@@ -192,7 +192,7 @@ export function lookBackAlliances(ev: EventDetail, bestOfThree: boolean): Allian
   const ranked = [...before.alliances].sort((a, b) => b.titleChance - a.titleChance);
   const rows = before.alliances.map((a) => {
     const act = actual.alliances.find((x) => x.seed === a.seed)!;
-    return { seed: a.seed, teams: a.teams, predictedChance: a.titleChance, expectedWins: a.expectedWins, actualWins: act.seriesWon,
+    return { seed: a.seed, teams: a.teams, predictedChance: a.titleChance, projected: a.projected, expectedWins: a.expectedWins, actualWins: act.seriesWon,
       finish: act.status === 'champion' ? 'Champion' : act.status === 'eliminated' ? FINISH[act.outIn ?? 0] ?? 'Out' : 'Still in' };
   });
   // Did the alliance the model favored win each decided series?

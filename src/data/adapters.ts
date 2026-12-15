@@ -1,6 +1,7 @@
 // The only file that knows raw column names. If the backend renames a field, fix it here.
 import { PROVISIONAL_MATCHES, TEST_EVENT_PATTERN } from '../config/constants';
 import type { EventDetail, EventInfo, EventMatch, Grade, SoloRow, Team, TeamDetail, MatchSide } from './types';
+import { captainsFirst } from './standings';
 
 type Raw = Record<string, any>;
 
@@ -139,7 +140,7 @@ export function toEvent(r: Raw): EventInfo {
 
 /**
  * The API lists each alliance's teams in the opposite order to how an event displays them, so the order is reversed here, once, for every page.
- * That puts the alliance captain first in the playoffs, and matches the order seen at the competition in every other match.
+ * That usually matches the order seen at the competition in every other match.
  */
 const side = (s: Raw | undefined): MatchSide => ({
   score: num(s?.score),
@@ -154,7 +155,7 @@ export function toEventDetail(r: Raw): EventDetail {
     field: str(m.field), scored: m.scored !== false,
     red: side(m.red), blue: side(m.blue),
   })).filter((m: EventMatch) => m.red.teams.length > 0 && m.blue.teams.length > 0); // placeholder matches with no teams are noise
-  return {
+  return captainsFirst({
     ...info,
     // A loaded detail file proves the event has results when it has matches.
     hasData: info.hasData || matchList.length > 0,
@@ -168,7 +169,7 @@ export function toEventDetail(r: Raw): EventDetail {
     matchList,
     solo: (r.solo ?? []).map((s: Raw) => ({ team: String(s.team), driver: num(s.driver), programming: num(s.programming), total: num(s.total) })),
     teamStats: (r.team_stats ?? []).map((s: Raw) => ({ team: String(s.team), matches: num(s.matches) ?? 0, ccwm: num(s.ccwm), opr: num(s.opr), dpr: num(s.dpr) })),
-  };
+  });
 }
 
 export function toTeamDetail(r: Raw): TeamDetail {

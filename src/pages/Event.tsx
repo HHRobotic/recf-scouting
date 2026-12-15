@@ -1,3 +1,5 @@
+import { lookBackAlliances } from '../data/eventModel';
+import { hasBestOfThreeFinal } from '../data/alliances';
 import { PlacementCard } from '../components/Placement';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -185,7 +187,8 @@ useTitle(
         {matches.length ? <div className="mcards">{matches.map((m) => <MatchCard key={m.id} m={m} watch={watch} proj={projectionsOn && !m.scored ? projectMatch(core, m.red.teams.map((t) => t.code), m.blue.teams.map((t) => t.code), d) : null} showMissing={projectionsOn && !m.scored} call={projectionsOn && m.scored ? calls.get(m.id) : undefined} />)}</div> : <EmptyState>{COPY.emptyMatchesEvent}</EmptyState>}
       </>)}
 
-      {active === 'playoffs' && <Bracket matches={d.matchList.filter((m) => !division || m.division === division)} />}
+      {active === 'playoffs' && <><p className="muted" style={{ fontSize: 13 }}>~ marks each alliance’s projected finish, estimated before the playoffs began.</p>
+        <Bracket matches={d.matchList.filter((m) => !division || m.division === division)} projected={d.divisions.length > 1 ? undefined : new Map(lookBackAlliances(d, hasBestOfThreeFinal(d))?.rows.map((r) => [r.seed, r.projected]))} /></>}
       {active === 'alliances' && <AlliancesTab event={d} core={core} />}
 
       {active === 'teams' && (teamCodes.length && mobile ? (

@@ -41,7 +41,7 @@ export const STALE_UNPLAYED_DAYS = 1;
  */
 export const BEST_OF_THREE_FINALS_PATTERN = /world|national|regional|state|signature|championship/i;
 export const PROVISIONAL_MATCHES = 5;
-export const ALLIANCE_SIZE = 2; // 1 to 3
+export const ALLIANCE_SIZE = 2; // Alliances are always two teams
 export const COMPARE_MAX = 4;
 export const RECENT_MAX = 8;
 

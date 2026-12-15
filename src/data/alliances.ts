@@ -24,6 +24,8 @@ export interface Alliance {
   titleChance: number;
   /** How many series this alliance is expected to win (byes do not count), from the same model. */
   expectedWins: number;
+  /** Deepest round the alliance has at least an even chance of reaching: a round code, or 0 for winning the bracket. */
+  projected: number;
 }
 export interface AllianceTable { alliances: Alliance[]; size: number; champion: number | null; finalWinsNeeded: number }
 
@@ -64,7 +66,7 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
   const state = new Map<string, State>();
   const rows = new Map<number, Alliance>();
   const row = (seed: number): Alliance => {
-    if (!rows.has(seed)) rows.set(seed, { seed, teams: roster.get(seed)?.teams ?? [], surrogates: roster.get(seed)?.surrogates ?? [], seriesWon: 0, seriesLost: 0, status: 'alive', outIn: null, titleChance: 0, expectedWins: 0 });
+    if (!rows.has(seed)) rows.set(seed, { seed, teams: roster.get(seed)?.teams ?? [], surrogates: roster.get(seed)?.surrogates ?? [], seriesWon: 0, seriesLost: 0, status: 'alive', outIn: null, titleChance: 0, projected: 0, expectedWins: 0 });
     return rows.get(seed)!;
   };
   for (const s of series) {
@@ -95,12 +97,14 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
   };
 
   const expected = new Map<number, number>();
+  const projected = new Map<number, number>(); // rounds are visited earliest first, so later ones overwrite
   const CHILD: Record<number, number> = { 3: 6, 4: 3, 5: 4 };
   const combine = (round: number, instance: number, left: Map<number, number>, right: Map<number, number>): Map<number, number> => {
     const st = state.get(`${round}-${instance}`);
     if (st?.winner != null) return new Map([[st.winner, 1]]); // already decided (not counted as an expected win: it is a fact)
     if (!left.size) return right;
     if (!right.size) return left;
+    for (const [seed, p] of [...left, ...right]) if (p >= 0.5) projected.set(seed, round);
     const out = new Map<number, number>();
     const add = (seed: number, p: number) => out.set(seed, (out.get(seed) ?? 0) + p);
     for (const [a, pa] of left) for (const [b, pb] of right) {
@@ -125,6 +129,7 @@ export function buildAlliances(matches: EventMatch[], winProb: (a: string[], b: 
   for (let seed = 1; seed <= n; seed++) row(seed);
   for (const [seed, p] of title) row(seed).titleChance = (p / total) * 100;
   for (const [seed, w] of expected) row(seed).expectedWins = w;
+  for (const r of rows.values()) r.projected = r.titleChance >= 50 ? 0 : projected.get(r.seed) ?? 0;
   const finalState = state.get('5-1');
   const champion = finalState?.winner ?? null;
   if (champion != null) row(champion).status = 'champion';

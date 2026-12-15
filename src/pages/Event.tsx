@@ -24,7 +24,7 @@ import { computeStandings } from '../data/standings';
 
 const ROUND_NAME: Record<number, string> = { 2: 'Qualification', 6: 'Round of 16', 3: 'Quarterfinals', 4: 'Semifinals', 5: 'Finals' };
 const ROUND_ORDER = [2, 6, 3, 4, 5];
-type TabKey = 'standings' | 'matches' | 'playoffs' | 'alliances' | 'teams' | 'solo';
+type TabKey = 'standings' | 'matches' | 'playoffs' | 'alliances' | 'teams' | 'forecast' | 'solo';
 
 function MatchCard({ m, watch, proj, showMissing, call }: { m: EventMatch; watch: string[]; proj?: Projection | null; showMissing?: boolean; call?: MatchCall }) {
   const win = m.scored && m.red.score != null && m.blue.score != null && m.red.score !== m.blue.score ? (m.red.score > m.blue.score ? 'red' : 'blue') : null;
@@ -107,6 +107,7 @@ useTitle(
   const tabs: { key: TabKey; label: string }[] = [
     ...(hasStandings ? [{ key: 'standings' as const, label: 'Standings' }] : []), ...(hasMatches ? [{ key: 'matches' as const, label: 'Matches' }] : []),
     ...(hasBracket ? [{ key: 'playoffs' as const, label: 'Playoffs' }, { key: 'alliances' as const, label: 'Alliances' }] : []), { key: 'teams' as const, label: d.ui === 'upcoming' ? 'Registered teams' : 'Teams' },
+    ...(d.registered.length >= 4 && !d.matchList.some((m) => m.scored) ? [{ key: 'forecast' as const, label: 'Qual forecast' }] : []),
     ...(d.solo.length ? [{ key: 'solo' as const, label: 'Solo' }] : []),
   ];
   const active: TabKey = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0].key;
@@ -138,7 +139,6 @@ useTitle(
       <div className="page-head"><div><div className="row wrap"><h1>{d.name}</h1>{statusChip(d)}</div>
         <p>{[fmtRange(d.start, d.end), [d.city, d.country].filter(Boolean).join(', '), d.region, d.teams ? `${d.teams} teams` : null].filter(Boolean).join(' \u00B7 ')}</p></div>
         {FEATURES.printSheet && teamCodes.length > 0 && <button className="btn no-print" onClick={() => window.print()} title={COPY.printHint}><Icon name="print" size={15} /> Print scouting sheet</button>}</div>
-      {d.registered.length >= 4 && !d.matchList.some((m) => m.scored) && <PlacementCard teams={d.registered.flatMap((t) => core.byCode.get(normCode(t.code)) ?? [])} />}
       <Tabs tabs={tabs} value={active} onChange={setTab} />
 
       {active === 'standings' && (
@@ -216,6 +216,8 @@ useTitle(
             <td className="r"><ValueBadge value={t?.value ?? null} /></td><td className="r num">{nf(t?.tsRating, 1)}</td><td className="r num">{nf(t?.adjRating)}</td>
             <td className="r num">{nf(x?.opr)}</td><td className="r num">{nf(x?.dpr)}</td><td className="r num">{nf(x?.ccwm)}</td></tr>; })}
       </tbody></table></div> : <EmptyState>No teams listed for this event yet.</EmptyState>)}
+
+      {active === 'forecast' && <PlacementCard teams={d.registered.flatMap((t) => core.byCode.get(normCode(t.code)) ?? [])} />}
 
       {active === 'solo' && (soloSorted.length ? <div className="tbl-wrap"><table className="tbl"><thead><tr><th className="r">#</th><th>Team</th><th className="r">Combined</th><th className="r">Coding</th><th className="r">Driving</th></tr></thead><tbody>
         {soloSorted.map((s, i) => { const t = T(s.team); return <tr key={s.team}><td className="r num muted">{i + 1}</td><td>{t ? <TeamCell t={t} /> : <TeamLink code={s.team}>{s.team}</TeamLink>}</td><td className="r num"><b>{s.total ?? '\u2014'}</b></td><td className="r num">{s.programming ?? '\u2014'}</td><td className="r num">{s.driver ?? '\u2014'}</td></tr>; })}

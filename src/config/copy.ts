@@ -27,7 +27,7 @@ export const COPY = {
 
   predictTitle: 'Match Predictor',
   predictIntro: 'The Match Predictor estimates how likely each alliance is to win based on team ratings. It is a rough estimate, so a lower rated alliance can still win.',
-  predictMethod: "This estimate blends two rating methods and averages them. Elo compares the average rating of each alliance. TrueSkill adds up each team\u2019s skill and also takes into account how sure the system is about each team. Both only use past match results, so a lower rated alliance can still win.",
+  predictMethod: 'This estimate comes from a model trained on past RECF matches. It weighs each team\u2019s Elo, win record, matches played, CCWM, OPR, DPR, and best solo score. The Elo and TrueSkill figures are shown for comparison.',
   predictConfidence: "Confidence is lower when teams have played few matches. The estimate uses each team's rating and how sure the system is about it, so teams with fewer matches make the result less certain.",
   predictRange: 'The shaded part of the bar is the likely range for the red alliance\u2019s win chance. It covers what the Elo and TrueSkill methods each say, plus extra room that gets wider when the teams have played fewer matches.',
   predictScore: 'A rough guess. Each alliance\u2019s score blends the points its teams usually add (OPR) with the points the other alliance usually allows (DPR).',

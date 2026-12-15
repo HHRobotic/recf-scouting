@@ -1,4 +1,5 @@
-import { CONFIDENCE_HIGH_MATCHES, CONFIDENCE_MEDIUM_MATCHES, ENSEMBLE_ELO_WEIGHT, TRUESKILL_BETA, CLOSE_MATCH_MARGIN, ELO_K_MAX, ELO_K_MIN, ELO_K_DECAY_MATCHES, ELO_WIN_FLOOR, ELO_MAX_DELTA, RANGE_MARGIN } from '../config/constants';
+import { winChance } from './model';
+import { CONFIDENCE_HIGH_MATCHES, CONFIDENCE_MEDIUM_MATCHES, TRUESKILL_BETA, CLOSE_MATCH_MARGIN, ELO_K_MAX, ELO_K_MIN, ELO_K_DECAY_MATCHES, ELO_WIN_FLOOR, ELO_MAX_DELTA, RANGE_MARGIN } from '../config/constants';
 import { hasPoolMix } from './derive';
 import type { Team } from './types';
 
@@ -80,8 +81,7 @@ export interface Prediction {
 export function predict(red: Team[], blue: Team[]): Prediction | null {
   const e = eloProb(red, blue), t = tsProb(red, blue);
   if (e == null && t == null) return null;
-  const w = ENSEMBLE_ELO_WEIGHT;
-  const p = e != null && t != null ? w * e + (1 - w) * t : (e ?? t)!;
+  const p = winChance(red, blue);
   const pct = p * 100;
   const close = Math.abs(pct - 50) <= CLOSE_MATCH_MARGIN;
   const all = [...red, ...blue];

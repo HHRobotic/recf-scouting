@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import type { Team } from '../data/types';
+import { teamStrength } from '../data/model';
 import { TeamLink } from './team';
 
-// Fitted on real RECF matches: pre-match Elo, win record and matches played. Beat Elo alone on later, unseen dates.
-const strength = (t: Team) => (2.969 * (t.rating ?? 1500)) / 400 + (2.146 * (t.wins - t.losses)) / (t.matches + 8) + (1.882 * Math.log1p(t.matches)) / 4;
 const QUAL_MATCHES = 5;
 const RUNS = 1000;
 
@@ -11,7 +10,7 @@ const RUNS = 1000;
 export function forecast(teams: Team[]) {
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const s = teams.map(strength);
+  const s = teams.map(teamStrength);
   const total = teams.map(() => ({ rank: 0, wp: 0, top: 0 }));
   for (let run = 0; run < RUNS; run++) {
     const wp = s.map(() => 0), played = s.map(() => 0);
@@ -36,6 +35,7 @@ export function PlacementCard({ teams }: { teams: Team[] }) {
     <div className="card" style={{ marginBottom: 14 }}>
       <h3>Qualification forecast</h3>
       <p className="muted" style={{ fontSize: 13 }}>An estimate from past results, assuming {QUAL_MATCHES} matches each with random partners. The real schedule will change it.</p>
+      <p className="muted" style={{ fontSize: 13 }}>Tested on 55 finished events (Dec 2026): places were off by about 7 in a 29-team field, and 1.6 of the top 4 were right on average. Treat it as a rough guide.</p>
       <div className="tbl-wrap"><table className="tbl">
         <thead><tr><th className="r">#</th><th>Team</th><th className="r">Avg place</th><th className="r">WP avg</th><th className="r">Top 4</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={r.team.team}><td className="r">{i + 1}</td><td><TeamLink code={r.team.team} className="teamlink">{r.team.team}</TeamLink></td><td className="r num">~{r.rank.toFixed(1)}</td><td className="r num">~{r.wp.toFixed(2)}</td><td className="r num">~{Math.round(r.top * 100)}%</td></tr>)}</tbody>

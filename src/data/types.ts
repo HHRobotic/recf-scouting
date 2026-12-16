@@ -109,6 +109,8 @@ export interface Ranking {
 }
 export interface RegisteredTeam { code: string; name: string; organization: string | null; grade: Grade | null; region: string | null }
 export interface EventDetail extends EventInfo {
+  /** Red's chance per match as of before the event, keyed by match name and sorted red team codes. */
+  pre?: Record<string, number>;
   divisions: { id: string; name: string }[];
   /** Official qualification rankings from the RECF, when published. */
   rankings: Ranking[];

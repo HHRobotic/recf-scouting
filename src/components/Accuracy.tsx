@@ -22,8 +22,8 @@ export function AccuracyCard({ a }: { a: Accuracy }) {
         <Tile label="Qualification" value={pct(a.quals)} sub={frac(a.quals)} />
         <Tile label="Playoffs" value={pct(a.playoffs)} sub={frac(a.playoffs)} />
         <Tile label="Confident calls (70%+)" value={pct(a.confident)} sub={frac(a.confident)} />
-        <Tile label="Elo alone" value={pct(a.allLong)} sub={frac(a.allLong)} />
-        {a.brier != null && <Tile label="Error score (lower is better)" value={a.brier.toFixed(3)} sub={a.brierLong != null ? `Elo alone ${a.brierLong.toFixed(3)}` : undefined} />}
+        <Tile label="Before event form" value={pct(a.allLong)} sub={frac(a.allLong)} />
+        {a.brier != null && <Tile label="Error score (lower is better)" value={a.brier.toFixed(3)} sub={a.brierLong != null ? `Before event form ${a.brierLong.toFixed(3)}` : undefined} />}
       </div>
       <p className="muted" style={{ fontSize: 13 }}>{COPY.accuracyEventNote(extra)}{a.ties ? ` ${a.ties} tie${a.ties === 1 ? '' : 's'} not counted.` : ''}</p>
     </div>

@@ -108,7 +108,7 @@ export function backtestMatches(ev: EventDetail): MatchCall[] {
     if (!isScored(m)) continue;
     const reds = m.red.teams.map((t) => t.eloBefore), blues = m.blue.teams.map((t) => t.eloBefore);
     if (reds.every((x) => x != null) && blues.every((x) => x != null)) {
-      const pLong = eloChance(reds as number[], blues as number[]);
+      const pLong = ev.pre?.[`${m.name}|${m.red.teams.map((t) => t.code).sort().join(',')}`] ?? eloChance(reds as number[], blues as number[]);
       const b = blendWithEvent(pLong, m.red.teams.map((t) => t.code), m.blue.teams.map((t) => t.code), tracker);
       const winner = m.red.score === m.blue.score ? null : m.red.score! > m.blue.score! ? 'red' : 'blue';
       const side = (p: number) => (p > 0.5 ? 'red' : p < 0.5 ? 'blue' : null);

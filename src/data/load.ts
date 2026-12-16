@@ -120,7 +120,10 @@ export const loadEvent = (id: string) =>
   once<EventDetail | null>(`event:${id}`, async () => {
     if (!jsonMode) return null;
     const f = await detail(`events/${encodeURIComponent(id)}.json`);
-    return f ? toEventDetail(f) : null;
+    if (!f) return null;
+    // Red win chances from before the event, written by the data repo. Optional: without them the look-back uses Elo.
+    const pre = await detail(`predictions/${encodeURIComponent(id)}.json`).catch(() => null);
+    return { ...toEventDetail(f), pre: (pre ?? undefined) as Record<string, number> | undefined };
   });
 
 export const loadTeamDetail = (code: string) =>

@@ -1,3 +1,4 @@
+import { EventLevel } from '../components/EventLevel';
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SITE_NAME } from '../config/constants';
@@ -68,17 +69,17 @@ export function Events() {
               <div className="tcard-top"><Link to={`/event/${e.id}`} className="teamlink" style={{ flex: 1, minWidth: 0 }}><b>{e.name}</b></Link>{statusChip(e)}</div>
               <div className="muted" style={{ marginTop: 4 }}>{fmtRange(e.start, e.end)}</div>
               <div className="muted">{[[e.city, e.country].filter(Boolean).join(', '), e.region].filter(Boolean).join(' \u00B7 ') || '\u2014'}</div>
-              <div className="tcard-stats"><span>Teams <b>{e.teams || '\u2014'}</b></span><span>Matches <b>{e.matches || '\u2014'}</b></span></div>
+              <div className="tcard-stats"><span>Teams <b>{e.teams || '\u2014'}</b></span><span>Matches <b>{e.matches || '\u2014'}</b></span><span>Comp. level <b><EventLevel id={e.id} /></b></span></div>
             </div>))}</div>
         ) : (
         <div className="tbl-wrap"><table className="tbl">
-          <thead><tr><th>Date</th><th>Event</th><th>Location</th><th>Region</th><th className="r">Teams</th><th className="r">Matches</th><th>Status</th></tr></thead>
+          <thead><tr><th>Date</th><th>Event</th><th>Location</th><th>Region</th><th className="r">Teams</th><th className="r">Matches</th><th className="r">Comp. level</th><th>Status</th></tr></thead>
           <tbody>{rows.map((e) => (
             <tr key={e.id} className="click" onClick={() => nav(`/event/${e.id}`)}>
               <td className="muted" style={{ whiteSpace: 'nowrap' }}>{fmtRange(e.start, e.end)}</td>
               <td><Link to={`/event/${e.id}`} className="teamlink" onClick={(ev) => ev.stopPropagation()}><b>{e.name}</b></Link></td>
               <td className="muted">{[e.city, e.country].filter(Boolean).join(', ') || '\u2014'}</td><td className="muted">{e.region ?? '\u2014'}</td>
-              <td className="r num">{e.teams || '\u2014'}</td><td className="r num">{e.matches || '\u2014'}</td><td>{statusChip(e)}</td></tr>))}
+              <td className="r num">{e.teams || '\u2014'}</td><td className="r num">{e.matches || '\u2014'}</td><td className="r"><EventLevel id={e.id} /></td><td>{statusChip(e)}</td></tr>))}
           </tbody></table></div>
         )
       )}

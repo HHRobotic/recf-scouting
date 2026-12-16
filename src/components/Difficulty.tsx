@@ -14,7 +14,7 @@ export function Difficulty({ detail }: { detail: TeamDetail }) {
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <h3 style={{ marginBottom: 6 }}>Competition level: {level} <span className="muted" style={{ fontSize: 13 }}>{level >= 60 ? 'higher than typical' : level <= 40 ? 'lower than typical' : 'typical'}</span></h3>
-      <p className="muted" style={{ fontSize: 12.5 }}>0 to 100, from scores at the events this team played. Higher scores and closer matches raise it. Team Rating is adjusted slightly for it. Predictions are not.</p>
+      <p className="muted" style={{ fontSize: 12.5 }}>0 to 100, from scores at the events this team played. Higher scores raise it. Team Rating is adjusted slightly for it. Predictions are not.</p>
       <div className="statgrid">{cells.map(([l, v]) => <div key={l}><div className="l">{l}</div><div className="v num">{v}</div></div>)}</div>
       <div className="kv" style={{ marginTop: 10 }}>{rows.flatMap((r) => [<span key={`${r.id}n`}>{r.name}</span>, <span key={`${r.id}v`}>{r.level}</span>])}</div>
     </div>

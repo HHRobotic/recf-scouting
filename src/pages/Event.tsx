@@ -1,3 +1,4 @@
+import { EventLevel } from '../components/EventLevel';
 import { lookBackAlliances } from '../data/eventModel';
 import { hasBestOfThreeFinal } from '../data/alliances';
 import { PlacementCard } from '../components/Placement';
@@ -139,7 +140,8 @@ useTitle(
     <>
       {back}
       <div className="page-head"><div><div className="row wrap"><h1>{d.name}</h1>{statusChip(d)}</div>
-        <p>{[fmtRange(d.start, d.end), [d.city, d.country].filter(Boolean).join(', '), d.region, d.teams ? `${d.teams} teams` : null].filter(Boolean).join(' \u00B7 ')}</p></div>
+        <p>{[fmtRange(d.start, d.end), [d.city, d.country].filter(Boolean).join(', '), d.region, d.teams ? `${d.teams} teams` : null].filter(Boolean).join(' \u00B7 ')}</p>
+        <p>Competition level: <EventLevel id={d.id} /></p></div>
         {FEATURES.printSheet && teamCodes.length > 0 && <button className="btn no-print" onClick={() => window.print()} title={COPY.printHint}><Icon name="print" size={15} /> Print scouting sheet</button>}</div>
       <Tabs tabs={tabs} value={active} onChange={setTab} />
 

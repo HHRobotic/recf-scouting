@@ -68,3 +68,7 @@ One-time setup:
 **Turn off a feature.** Set its flag to `false` in `config/features.ts`.
 
 **Test against new backend data.** `python tools/backend_fixture.py /tmp/out`, copy `/tmp/out` to `dist/data/`, build with `VITE_CSV_BASE_URL=/data`. Replace `tools/recf_elo.py` with your latest first. It is synthetic data: never deploy it.
+
+## License
+
+You may use, change, and share this code for noncommercial purposes under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Selling it or using it commercially needs permission from HHRobotic. Libraries and fonts keep their own licenses. The data it reads is published separately in recf-scout-data.

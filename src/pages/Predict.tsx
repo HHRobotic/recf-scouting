@@ -1,8 +1,9 @@
+import { Confidence } from '../components/Confidence';
 import { useMemo } from 'react';
 import { ALLIANCE_SIZE, ENSEMBLE_ELO_WEIGHT, SITE_NAME, VALUE_LABEL } from '../config/constants';
 import { COPY } from '../config/copy';
 import { TeamInput } from '../components/TeamInput';
-import { EmptyState, ErrorState, InfoTip, Skeleton, Tip } from '../components/ui';
+import { EmptyState, ErrorState, InfoTip, Skeleton } from '../components/ui';
 import { normCode } from '../data/derive';
 import { useData } from '../data/DataContext';
 import { predict } from '../data/predict';
@@ -59,7 +60,7 @@ export function Predict() {
             <div className="mid" style={{ left: `${pr}%` }} />
           </div>
           <div className="range-key"><i /><span>Likely range: Red {pred.range.lo}% to {pred.range.hi}%, Blue {100 - pred.range.hi}% to {100 - pred.range.lo}%</span><InfoTip text={COPY.predictRange} label="About the range" /></div>
-          <p style={{ marginTop: 12 }}><Tip text={COPY.predictConfidence}><b>Confidence: {pred.confidence}</b></Tip> <span className="muted">The teams have played at least {pred.minMatches} matches each.</span></p>
+          <p style={{ marginTop: 12 }}><Confidence redPct={Math.round(pred.red * 100)} /> <span className="muted">The teams have played at least {pred.minMatches} matches each.</span></p>
           <div className="warns">{pred.poolMix && <span>{COPY.predictPool}</span>}{pred.provisional && <span>{COPY.predictProvisional}</span>}{pred.duplicate && <span>{COPY.predictDuplicate}</span>}</div>
         </>)}
         {pred?.score && (

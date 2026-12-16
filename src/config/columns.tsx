@@ -1,3 +1,4 @@
+import { TeamLevel } from '../components/TeamLevel';
 // Ratings table column registry. To add, remove, or reorder a column, edit this array only.
 import type { ReactNode } from 'react';
 import { VALUE_LABEL } from '../config/constants';
@@ -56,6 +57,7 @@ export const RATINGS_COLS: RatingsCol[] = [
   { key: 'region', label: 'Region', width: 96, defaultDir: 'asc', sort: (t) => t.region, presets: B, cell: (t) => <span className="muted">{t.region}</span>, csv: (t) => t.region },
   { key: 'grade', label: 'Grade', width: 56, fixed: true, defaultDir: 'asc', sort: (t) => t.grade, presets: B, cell: (t) => <GradeChip grade={t.grade} />, csv: (t) => t.grade ?? '' },
   { key: 'value', label: VALUE_LABEL, tip: COPY.valueTip, width: 96, align: 'right', metric: 'value', sort: (t) => t.value, presets: B, cell: (t) => <ValueBadge value={t.value} />, csv: (t) => t.value ?? '' },
+  { key: 'level', label: 'Comp. level', tip: 'How tough the team\u2019s events have been, 0 to 100, from match scores. 50 is typical. It does not change the rating.', width: 70, fixed: true, align: 'right', presets: A, cell: (t) => <TeamLevel code={t.team} /> },
   { key: 'ts', label: 'TrueSkill', tip: COPY.tsTip, width: 72, align: 'right', metric: 'ts', sort: (t) => t.tsRating, presets: B, cell: (t) => <span className="num">{nf(t.tsRating, 1)}</span>, csv: (t) => t.tsRating ?? '' },
   { key: 'elo', label: 'Elo', tip: COPY.eloTip, width: 66, align: 'right', metric: 'elo', sort: (t) => t.adjRating, presets: B, cell: (t, _i, c) => (c.showRaw ? <span className="num muted">{nf(t.adjRating)}<span style={{ display: 'block', fontSize: 11, opacity: 0.8 }} title="Raw Elo, before the adjustment that pulls teams with few matches toward the middle">raw {nf(t.rating)}</span></span> : <span className="num muted">{nf(t.adjRating)}</span>), csv: (t) => t.adjRating ?? '' },
   { key: 'record', label: 'W-L-T', width: 80, align: 'right', sort: (t) => (t.matches ? t.wins : null), presets: B, cell: (t) => <span className="rec">{record(t.wins, t.losses, t.ties)}</span>, csv: (t) => record(t.wins, t.losses, t.ties) },

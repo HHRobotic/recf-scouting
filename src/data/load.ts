@@ -141,3 +141,6 @@ export const loadAccuracy = () =>
 export interface EventLevel { level: number; win: number; top: number; playoff: number; margin: number }
 export const loadLevels = () =>
   once<Record<string, EventLevel> | null>('levels', async () => (jsonMode ? ((await detail('levels.json')) as any) : null));
+
+export const loadTeamLevels = () =>
+  once<Record<string, number> | null>('teamLevels', async () => (jsonMode ? ((await detail('team_levels.json')) as any) : null));

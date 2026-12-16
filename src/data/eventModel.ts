@@ -85,13 +85,13 @@ export interface MatchCall {
   correct: boolean | null; correctLong: boolean | null;
 }
 
-/** Projected score from a win chance: the usual match total, split by a margin. MARGIN was fitted on real matches (Elo only). */
+/** Projected score from a win chance: the usual match total, split by a margin. MARGIN was fitted on real matches (model chances, 4,871 of them). */
 export function projectScore(p: number, total = TYPICAL_TOTAL) {
   const margin = MARGIN_PER_CHANCE * (p - 0.5);
   return { red: Math.round((total + margin) / 2), blue: Math.round((total - margin) / 2) };
 }
 export const TYPICAL_TOTAL = 100;
-const MARGIN_PER_CHANCE = 346;
+const MARGIN_PER_CHANCE = 112;
 
 /** 1 for calling the winner, however far off the score was. A miss earns up to half, for a close score or a low-confidence call. */
 export function callPoints(c: MatchCall) {

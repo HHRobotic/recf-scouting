@@ -3,6 +3,7 @@ import type { Projection } from '../data/projection';
 import type { MatchCall } from '../data/eventModel';
 import { COPY } from '../config/copy';
 import { InfoTip } from './ui';
+import { Confidence } from './Confidence';
 
 export const useProjectionsOn = () => prefsStore.useValue().projections !== false; // on unless switched off
 
@@ -39,7 +40,8 @@ export function ProjectionLine({ p, mine }: { p: Projection; mine?: 'red' | 'blu
       {mine ? <span><b className={`num ${me.w >= 50 ? 'fav' : ''}`}>~{me.w}%</b> win chance</span>
         : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">~{p.redWin}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">~{p.blueWin}%</b></span>}
       {score}
-      <span className="muted">{p.confidence} confidence{p.eventWeight > 0 ? `, ${Math.round(p.eventWeight * 100)}% from this event` : ''}</span>
+      <Confidence redPct={p.redWin} />
+      {p.eventWeight > 0 && <span className="muted">{Math.round(p.eventWeight * 100)}% from this event</span>}
       <InfoTip text={COPY.projectionTip} label="About projections" />
     </div>
   );
@@ -56,6 +58,7 @@ export function PredictionLine({ call, mine }: { call: MatchCall; mine?: 'red' |
     <div className="proj" aria-label="Prediction made before the match">
       <span className="proj-tag">Predicted</span>
       <ChanceBar red={redPct} />
+      <Confidence redPct={redPct} />
       {mine
         ? <span><b className="num">{mine === 'red' ? redPct : 100 - redPct}%</b> win chance</span>
         : <span><span style={{ color: 'var(--side-red)' }}>Red</span> <b className="num">{redPct}%</b> {'\u00B7'} <span style={{ color: 'var(--side-blue)' }}>Blue</span> <b className="num">{100 - redPct}%</b></span>}

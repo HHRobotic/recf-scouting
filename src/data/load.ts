@@ -137,3 +137,7 @@ export const loadTeamDetail = (code: string) =>
 export interface AccuracyRow { region: string; matches: number; model: number; elo: number }
 export const loadAccuracy = () =>
   once<{ overall: AccuracyRow; regions: AccuracyRow[] } | null>('accuracy', async () => (jsonMode ? ((await detail('accuracy.json')) as any) : null));
+
+export interface EventLevel { level: number; win: number; top: number; playoff: number; margin: number }
+export const loadLevels = () =>
+  once<Record<string, EventLevel> | null>('levels', async () => (jsonMode ? ((await detail('levels.json')) as any) : null));

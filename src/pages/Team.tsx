@@ -1,3 +1,4 @@
+import { Difficulty } from '../components/Difficulty';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { RECENT_MAX, SIMILAR_COUNT, SITE_NAME, VALUE_LABEL, VALUE_PARTS } from '../config/constants';
@@ -97,6 +98,7 @@ function Overview({ core, t, detail, upcoming, upcomingLoading, files }: { core:
           })}
         </div>
       </div>
+      {detail && <Difficulty detail={detail} />}
       {detail && <div style={{ marginBottom: 14 }}><EloChart detail={detail} /></div>}
       {FEATURES.notes && <div style={{ marginBottom: 14 }}><Notes code={t.team} /></div>}
       <Accordion title="Extra stats" defaultOpen={!mobile}>

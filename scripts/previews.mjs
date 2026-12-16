@@ -23,6 +23,7 @@ function page(html, path, title, description) {
 
 try {
   const [teams, events] = await Promise.all([get('teams'), get('events')]);
+  const levels = await (await fetch(`${DATA}/team_levels.json`)).json().catch(() => ({}));
   const html = readFileSync('dist/index.html', 'utf8');
   mkdirSync('dist/team', { recursive: true });
   mkdirSync('dist/event', { recursive: true });
@@ -33,7 +34,7 @@ try {
     count++;
   };
   for (const t of teams) {
-    const facts = [t.region, t.value != null && `Team rating ${t.value}`, t.wins != null && `Record ${t.wins}-${t.losses}-${t.ties}`].filter(Boolean).join('. ');
+    const facts = [t.region, t.value != null && `Team rating ${Math.max(0, Math.min(100, Math.round(t.value + ((levels[t.team] ?? 50) - 50) * 0.15)))}`, t.wins != null && `Record ${t.wins}-${t.losses}-${t.ties}`].filter(Boolean).join('. ');
     write('team', t.team, `${t.team}${t.name ? ` ${t.name}` : ''} | RECF Achieve Team`, `${facts}. As of ${asOf}.`);
   }
   for (const e of events.filter((e) => !e.is_test)) {

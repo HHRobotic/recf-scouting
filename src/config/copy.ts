@@ -12,7 +12,7 @@ export const COPY = {
   ratingsIntro: `Teams are ranked by TrueSkill, while the ${VALUE_LABEL} gives a quick overall picture of how strong a team looks. Use the filters to look at one region or grade at a time.`,
 
   aboutParagraph: `${SITE_NAME} is a site that collects public match and skills data and turns it into ratings that are easy to compare. It is not affiliated with the RECF. Ratings are estimates, so they may change as teams play more matches.`,
-  valueTip: `The ${VALUE_LABEL} is a number from 0 to 100 that combines a team's Elo, TrueSkill, CCWM, and solo match score. Each part uses a fixed scale, so a score only changes when that team's own stats change.`,
+  valueTip: `The ${VALUE_LABEL} is a number from 0 to 100 that combines a team's Elo, TrueSkill, CCWM, and solo match score. Each part uses a fixed scale, so a score only changes when that team's own stats change. It is then moved a few points up or down for how tough the team\u2019s events were.`,
   valueMethod: `The score is a weighted mix of four parts: Elo (30%), TrueSkill (25%), solo match score (30%), and CCWM (15%). Elo and TrueSkill both come from match results, so together they carry 55% of the score. When a team has no solo score, the other parts are rescaled so the team is not punished for missing one.`,
   tsTip: 'TrueSkill is a skill rating built from wins and losses. The number shown is a cautious estimate, so teams with few matches rate lower until the system is more sure about them.',
   eloTip: 'Elo goes up or down after each match depending on how expected the result was. The number shown is adjusted, which pulls teams with few matches toward the middle.',

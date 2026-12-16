@@ -68,7 +68,8 @@ async function loadJsonCore(): Promise<CoreData | null> {
     methodVersion: m.methodVersion != null ? String(m.methodVersion) : null,
     degraded: m.source?.api === 'degraded' || (Array.isArray(m.incomplete) && m.incomplete.length > 0),
   };
-  return { teams: teams.teams.map(toTeam), solo: (solo?.solo ?? []).map(toSolo), meta };
+  const levels: Record<string, number> = await fetchJson(v1('team_levels.json') + q).catch(() => null) ?? {};
+  return { teams: teams.teams.map(toTeam).map((t: Team) => adjustForDifficulty(t, levels[t.team])), solo: (solo?.solo ?? []).map(toSolo), meta };
 }
 
 export async function loadCore(): Promise<CoreData> {
@@ -144,3 +145,9 @@ export const loadLevels = () =>
 
 export const loadTeamLevels = () =>
   once<Record<string, number> | null>('teamLevels', async () => (jsonMode ? ((await detail('team_levels.json')) as any) : null));
+
+/** Team Rating moves with how tough the team's events were: 50 is typical, and the change is at most about 7 points. */
+export function adjustForDifficulty(t: Team, level: number | undefined): Team {
+  if (t.value == null || level == null) return t;
+  return { ...t, value: Math.max(0, Math.min(100, Math.round(t.value + (level - 50) * 0.15))) };
+}

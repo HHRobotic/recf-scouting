@@ -8,3 +8,5 @@
 - Finished-match look-back still uses Elo plus event results, because current team stats would include the result.
 - Forecast backtest, 55 events: rank correlation 0.27, mean place error 7.4 (29 teams), 1.6 of top 4. Fixed text in Placement.tsx.
 - Untried inputs: recent form, strength of opponents, per-event TrueSkill.
+
+User wants regions as close to comparable as possible. Warnings are now softened to "less certain".

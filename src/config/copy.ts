@@ -21,7 +21,7 @@ export const COPY = {
   ccwmTip: "CCWM is OPR minus DPR, which estimates how much a team adds to its alliance's winning margin. It is worked out separately at each event and then averaged.",
   winTip: 'Win rate counts a tie as half a win.',
   provTip: `This team has played fewer than ${PROVISIONAL_MATCHES} matches, so it is not ranked yet. Its numbers may move a lot.`,
-  poolTip: 'This team has mostly played inside a smaller group of teams, so its rating may not compare directly with teams in the main pool.',
+  poolTip: 'Less certain: this team has mostly played inside a smaller group of teams, so there is less to compare its rating against.',
   rankTip: 'Overall rank for the column you are sorting by. Filters never change it.',
   runningTip: 'Row number in the current view. It restarts at 1 after any filter.',
 
@@ -32,7 +32,7 @@ export const COPY = {
   predictRange: 'The shaded part of the bar is the likely range for the red alliance\u2019s win chance. It covers what the Elo and TrueSkill methods each say, plus extra room that gets wider when the teams have played fewer matches.',
   predictScore: 'A rough guess. Each alliance\u2019s score blends the points its teams usually add (OPR) with the points the other alliance usually allows (DPR).',
   predictElo: 'How many rating points each team would gain or lose, depending on who wins. Uses the same rule as the Elo ratings, so a win over a stronger alliance earns more. A win never lowers a rating and a loss never raises one. The size of the win is assumed from the score estimate.',
-  predictPool: 'These teams are in different rating pools, so the estimate may be less reliable.',
+  predictPool: 'Less certain: these teams are only loosely connected through shared matches so far.',
   predictProvisional: 'One or more teams have played fewer than 5 matches, so the estimate may move a lot.',
   predictDuplicate: 'The same team is entered more than once.',
   predictNoTeam: 'No team has that number.',
@@ -74,7 +74,7 @@ export const COPY = {
 
   teamsLandingTitle: 'Teams',
   teamsSearchPlaceholder: 'Search by team number or name',
-  poolWarningCompare: 'These teams are in different rating pools, so their ratings may not compare directly.',
+  poolWarningCompare: 'Less certain: these teams are only loosely connected through shared matches so far.',
 
   surrogateTip: 'Surrogate team',
   standingsNoteOfficial: 'Rank is the official rank from the RECF. WP (win points) and SP (strength points) are worked out from the matches because ranking points are not available, so they are an estimate.',

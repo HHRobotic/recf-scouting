@@ -68,10 +68,7 @@ function SoloCard({ s, index, tied, max }: { s: SoloRow; index: number; tied: bo
 }
 
 export function Solo() {
-  useTitle(
-  'RECF Solo Rankings | RECF Scouting',
-  'Explore RECF Solo Challenge scores, rankings, and team performance.'
-);
+  useTitle('RECF Achieve Solo Scores | RECF Scouting', 'Driving and coding solo match scores and rankings for RECF Achieve teams.');
   const { status, core, error, retry } = useData();
   const regions = useMemo(() => {
     const m = new Map<string, number>();

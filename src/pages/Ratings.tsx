@@ -54,10 +54,7 @@ function TeamCard({ t, ctx }: { t: Team; ctx: ColCtx }) {
 }
 
 export function Ratings() {
-  useTitle(
-  'RECF Team Ratings & Elo Rankings | RECF Scouting',
-  'RECF team ratings, Elo rankings, and performance measurements.'
-);
+  useTitle('RECF Achieve Team Ratings | RECF Scouting', 'Ratings and Elo rankings for RECF Achieve teams, based on match results and solo scores.');
   const { status, core, error, retry } = useData();
   const nav = useNavigate();
   const mobile = useIsMobile();

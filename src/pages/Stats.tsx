@@ -40,10 +40,7 @@ function Top({ title, tip, children }: { title: string; tip?: string; children: 
 }
 
 export function Stats() {
-  useTitle(
-    'RECF Competition Statistics | RECF Scouting',
-    'Analyze RECF competition statistics, team performance, and scoring trends.'
-  );
+  useTitle('RECF Achieve Statistics | RECF Scouting', 'Scoring trends, regional comparisons, and prediction accuracy for RECF Achieve.');
   const { status, core, error, retry } = useData();
   const [allowAll, setAllowAll] = useState(false);
   const { events, listLoading, missing } = useStatsFiles([], false); // region list only

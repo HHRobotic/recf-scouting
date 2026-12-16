@@ -27,10 +27,7 @@ function List({ title, teams, core }: { title: string; teams: Team[]; core: Core
 }
 
 export function Teams() {
-  useTitle(
-    'RECF Team Directory | RECF Scouting',
-    'Browse RECF robotics teams and explore their competition performance'
-  );
+  useTitle('RECF Achieve Teams | RECF Scouting', 'Search RECF Achieve teams by number or name to see their record, rating, and events.');
   const { status, core, error, retry } = useData();
   const [q, setQ] = useState('');
   const recent = recentStore.useValue();

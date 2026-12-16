@@ -65,10 +65,10 @@ export function EventPage() {
   
 useTitle(
   d
-    ? `${d.name} | RECF Robotics Event | ${SITE_NAME}`
+    ? `${d.name} | RECF Achieve Event | ${SITE_NAME}`
     : `Event | ${SITE_NAME}`,
   d
-    ? `Explore ${d.name}, a RECF robotics competition${d.city ? ` in ${d.city}` : ''}${d.region ? `, ${d.region}` : ''}${d.country ? `, ${d.country}` : ''}. View ${d.teams} participating teams, event standings, match results, team statistics, Elo ratings, and Solo Challenge scores on RECF Scouting.`
+    ? `${d.name}, an RECF Achieve event${d.city ? ` in ${d.city}` : ''}${d.region ? `, ${d.region}` : ''}. Teams, standings, match results, and solo scores.`
     : 'Explore RECF robotics competitions, participating teams, event standings, match results, and competition statistics.'
 );
 
